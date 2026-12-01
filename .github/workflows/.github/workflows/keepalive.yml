@@ -1,0 +1,34 @@
+name: Supabase keep-alive (선택)
+
+# Supabase 무료 프로젝트는 일주일가량 활동이 거의 없으면 일시정지될 수 있습니다.
+# 이 작업은 3일에 한 번 DB에 아주 가벼운 요청(빈 결과 조회)을 보내 "활동"을 만들어 줍니다.
+# 필요 없으면 이 파일을 삭제하거나 Actions 탭에서 워크플로를 비활성화하세요.
+# 참고: GitHub 는 저장소에 60일간 아무 활동이 없으면 예약 실행을 자동으로 멈춥니다. (그때는 Actions 탭에서 다시 켜세요)
+
+on:
+  schedule:
+    - cron: "17 3 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase REST endpoint
+        run: |
+          URL=$(sed -n 's/.*SUPABASE_URL: *"\([^"]*\)".*/\1/p' web/config.js)
+          KEY=$(sed -n 's/.*SUPABASE_ANON_KEY: *"\([^"]*\)".*/\1/p' web/config.js)
+          case "$URL" in
+            https://*.supabase.co) ;;
+            *) echo "config.js 에 Supabase URL 이 아직 없어 건너뜁니다."; exit 0 ;;
+          esac
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $KEY" \
+            "$URL/rest/v1/app_settings?select=user_id&limit=1")
+          echo "HTTP $CODE"
+          # 200(빈 결과 포함)이면 정상. 프로젝트가 정지된 상태면 다른 코드가 나옵니다.
+          [ "$CODE" = "200" ] || { echo "::warning::Supabase 응답이 이상합니다 (HTTP $CODE). 대시보드에서 프로젝트 상태를 확인하세요."; exit 1; }
