@@ -84,14 +84,14 @@
   #dateBar[hidden]{display:none}
   #dateBar button{height:30px;padding:0 12px;border-radius:15px;background:var(--bg);font-size:13px}
 
-  #list{padding:10px 16px;display:flex;flex-direction:column;gap:12px}
-  .card{display:grid;grid-template-columns:1fr auto;gap:14px;text-align:left;width:100%;background:var(--card);color:var(--ink);border-radius:18px;padding:20px 20px 16px;min-height:132px;transition:transform .12s}
+  #list{padding:6px 12px;display:flex;flex-direction:column;gap:8px}
+  .card{display:grid;grid-template-columns:1fr auto;gap:10px;text-align:left;width:100%;background:var(--card);color:var(--ink);border-radius:14px;padding:11px 14px 10px;min-height:0;transition:transform .12s}
   .card:active{transform:scale(.985)}
-  .ctext{display:flex;flex-direction:column;min-width:0;min-height:96px}
-  .ctitle{font-size:19px;font-weight:700;line-height:1.35;word-break:break-word;margin-bottom:8px}
-  .cbody{font-size:15.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .cdate{margin-top:auto;padding-top:12px;font-size:13.5px;color:rgba(26,26,26,.5)}
-  .cthumb{width:112px;height:112px;border-radius:10px;object-fit:cover;align-self:start;background:rgba(0,0,0,.08)}
+  .ctext{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .ctitle{font-size:16px;font-weight:700;line-height:1.3;word-break:break-word;margin-bottom:3px}
+  .cbody{font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cdate{margin-top:auto;padding-top:5px;font-size:12px;color:rgba(26,26,26,.5)}
+  .cthumb{width:60px;height:60px;border-radius:8px;object-fit:cover;align-self:start;background:rgba(0,0,0,.08)}
   .card:not(:has(.cthumb)){grid-template-columns:1fr}
   .empty{text-align:center;color:var(--sub);padding:80px 20px;line-height:1.7}
 
@@ -100,12 +100,12 @@
   #quick{position:fixed;right:max(30px,calc(50% - 280px + 30px));bottom:calc(30px + env(safe-area-inset-bottom));width:46px;height:46px;border-radius:50%;background:#fff;color:#333;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.18);z-index:6}
 
   .card{cursor:pointer}
-  .citems{display:flex;flex-direction:column;gap:6px}
-  .citem{display:flex;gap:9px;align-items:flex-start;font-size:15.5px;line-height:1.45}
-  .cbox{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid rgba(26,26,26,.55);margin-top:1px;display:grid;place-items:center;font-size:13px;line-height:1;color:#fff;font-weight:700}
+  .citems{display:flex;flex-direction:column;gap:2px}
+  .citem{display:flex;gap:9px;align-items:flex-start;font-size:14px;line-height:1.35}
+  .cbox{flex:none;width:16px;height:16px;border-radius:5px;border:2px solid rgba(26,26,26,.55);margin-top:1px;display:grid;place-items:center;font-size:11px;line-height:1;color:#fff;font-weight:700}
   .citem.done .cbox{background:rgba(26,26,26,.6);border-color:transparent}
   .citem.done .ctxt{text-decoration:line-through;opacity:.5}
-  .cmore{font-size:13px;color:rgba(26,26,26,.5);padding-left:29px}
+  .cmore{font-size:12px;color:rgba(26,26,26,.5);padding-left:25px}
 
   /* sheets */
   .sheet{position:fixed;inset:0;z-index:20;background:var(--sheet);transform:translateY(100%);visibility:hidden;transition:transform .25s ease,visibility .25s;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
@@ -274,7 +274,8 @@
       <h3>계정 · 데이터</h3>
       <p class="hint" id="acctInfo" style="white-space:pre-line;margin-top:0"></p>
       <div class="srow">
-        <button class="pill" id="btnExport">전체 내보내기 (JSON)</button>
+        <button class="pill" id="btnDoc">문서로 내보내기 (.doc)</button>
+        <button class="pill" id="btnExport">전체 백업 (JSON)</button>
         <button class="pill" id="btnImport">가져오기</button>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
@@ -626,7 +627,7 @@
       const isCL = n.kind === 'checklist' && n.items && n.items.length;
       if (isCL) {
         const ul = document.createElement('div'); ul.className = 'citems';
-        n.items.slice(0, 5).forEach((it) => {
+        n.items.slice(0, 4).forEach((it) => {
           const r = document.createElement('div'); r.className = 'citem' + (it.done ? ' done' : '');
           const box = document.createElement('span'); box.className = 'cbox'; box.textContent = it.done ? '✓' : '';
           const tx = document.createElement('span'); tx.className = 'ctxt'; tx.textContent = it.text;
@@ -635,7 +636,7 @@
           ul.appendChild(r);
         });
         t.appendChild(ul);
-        if (n.items.length > 5) { const m = document.createElement('div'); m.className = 'cmore'; m.textContent = `+ ${n.items.length - 5}개 더`; t.appendChild(m); }
+        if (n.items.length > 4) { const m = document.createElement('div'); m.className = 'cmore'; m.textContent = `+ ${n.items.length - 4}개 더`; t.appendChild(m); }
       }
       const d = document.createElement('div'); d.className = 'cdate';
       d.textContent = n.date + (isCL ? ` · ${n.items.filter((i) => i.done).length}/${n.items.length} 완료` : ''); t.appendChild(d);
@@ -956,6 +957,33 @@
     if (error || !data) throw error || new Error('download failed');
     return blobToDataURL(data);
   }
+  // 읽기용 Word 문서(.doc). 워드·한글·구글 문서에서 열 수 있어요. (사진은 포함하지 않음 → 복원용은 JSON 백업)
+  $('#btnDoc').onclick = () => {
+    const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    const open = state.notes.filter((n) => !hiddenNote(n));
+    const skipped = state.notes.length - open.length;
+    const cats = [...state.categories.filter(isOpen), ''];
+    let h = '';
+    cats.forEach((c) => {
+      const list = open.filter((n) => (n.category || '') === c).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      if (!list.length) return;
+      h += `<h1>${esc(c || '미분류')} (${list.length})</h1>`;
+      list.forEach((n) => {
+        h += `<h2>${esc(n.title || '(제목 없음)')}</h2><p class="d">${esc(n.date)}</p>`;
+        if (n.kind === 'checklist' && n.items && n.items.length) h += '<p>' + n.items.map((i) => (i.done ? '☑ ' : '☐ ') + esc(i.text)).join('<br>') + '</p>';
+        if (n.body) h += `<p>${esc(n.body)}</p>`;
+        if (n.images && n.images.length) h += `<p class="d">[사진 ${n.images.length}장 — 사진은 JSON 백업에 들어 있어요]</p>`;
+      });
+    });
+    if (!h) { amsg('내보낼 메모가 없어요.', 'err'); return; }
+    const doc = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>EasyNote</title>'
+      + '<style>body{font-family:"맑은 고딕","Malgun Gothic",sans-serif;font-size:11pt}h1{font-size:17pt;color:#1B6FD1;border-bottom:1px solid #ccc;margin-top:22pt}h2{font-size:12.5pt;margin:12pt 0 0}p{margin:2pt 0 6pt}.d{color:#888;font-size:9.5pt}</style></head><body>'
+      + `<p class="d">EasyNote · ${today()} 내보냄</p>` + h + '</body></html>';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff', doc], { type: 'application/msword' })); a.download = `easynote-${today()}.doc`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    amsg(`문서로 내보냈어요 (메모 ${open.length}개)` + (skipped ? ` · 잠긴 카테고리 메모 ${skipped}개는 제외` : ''), 'ok');
+  };
   $('#btnExport').onclick = async () => {
     amsg('내보내는 중… (사진이 많으면 시간이 걸려요)');
     try {
