@@ -49,6 +49,23 @@
   .sw{width:26px;height:26px;border-radius:50%;border:2px solid;padding:0}
   .sw.on{outline:2px solid var(--text,var(--ink));outline-offset:2px}
   #manageBtn{flex:none;color:var(--chip-text)}
+  .chip .lk{margin-right:5px;font-size:14px}
+  .lockrow{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 18px 4px;align-items:center}
+  .lockrow .pill{height:32px;padding:0 13px;font-size:13px}
+  .lockrow .lstate{font-size:13px;color:var(--sub);margin-right:4px}
+  .crow input:disabled{opacity:.55}
+  .lockedbox{text-align:center;padding:56px 24px;color:var(--sub);line-height:1.7}
+  .lockedbox .big{font-size:44px;margin-bottom:6px}
+  .lockedbox .pill{margin-top:14px}
+  .dlgback{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px}
+  .dlgback[hidden]{display:none}
+  .dlg{width:100%;max-width:340px;background:var(--sheet);border-radius:20px;padding:22px 20px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  .dlg strong{font-size:18px}
+  .dlg .hint{margin:0}
+  .dlg input{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--chip);padding:0 14px;font:inherit;font-size:16px;color:inherit;outline:none}
+  .dlg input:focus{border-color:var(--accent)}
+  .dlg .derr{margin:0;min-height:18px;color:var(--danger);font-size:13px}
+  .dlg .dbtns{display:flex;gap:8px;justify-content:flex-end}
 
   .tbtns{display:flex;gap:2px}
   #calPanel{background:var(--chip);border-radius:18px;padding:12px;margin:4px 0 8px}
@@ -226,6 +243,18 @@
   </div>
 </section>
 
+<!-- 비밀번호 입력창 -->
+<div class="dlgback" id="pwDlg" hidden>
+  <form class="dlg" id="pwForm" role="dialog" aria-modal="true" aria-labelledby="pwTitle" autocomplete="off">
+    <strong id="pwTitle"></strong>
+    <p class="hint" id="pwDesc"></p>
+    <input type="password" id="pw1" autocomplete="off" maxlength="64" placeholder="비밀번호">
+    <input type="password" id="pw2" autocomplete="off" maxlength="64" placeholder="비밀번호 확인" hidden>
+    <p class="derr" id="pwErr"></p>
+    <div class="dbtns"><button type="button" class="pill" id="pwCancel">취소</button><button type="submit" class="pill primary" id="pwOk">확인</button></div>
+  </form>
+</div>
+
 <!-- 카테고리 관리 -->
 <section class="sheet" id="catModal" aria-label="카테고리 관리">
   <div class="ebar">
@@ -240,7 +269,7 @@
       <input id="newCat" placeholder="새 카테고리 이름" maxlength="20">
       <button class="pill primary" id="addCat">추가</button>
     </div>
-    <p class="hint">이름은 입력 후 Enter 또는 칸 밖을 누르면 바뀝니다. 카테고리를 지워도 메모는 남고 '전체'에서만 보입니다.<br>저장소: <span class="mode" id="modeLabel"></span></p>
+    <p class="hint">이름은 입력 후 Enter 또는 칸 밖을 누르면 바뀝니다. 🔒 잠금을 걸면 비밀번호를 입력하기 전까지 그 카테고리의 메모가 목록·달력·검색에서 숨겨집니다. 카테고리를 지워도 메모는 남고 '전체'에서만 보입니다.<br>저장소: <span class="mode" id="modeLabel"></span></p>
     <div class="settings">
       <h3>계정 · 데이터</h3>
       <p class="hint" id="acctInfo" style="white-space:pre-line;margin-top:0"></p>
@@ -351,7 +380,7 @@
   const LocalStore = {
     mode: '이 브라우저 (테스트 모드)',
     async load() { try { const r = localStorage.getItem(LS_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } },
-    _persist(state) { try { localStorage.setItem(LS_KEY, JSON.stringify({ notes: state.notes, categories: state.categories, catColors: state.catColors })); return true; } catch (e) { return false; } },
+    _persist(state) { try { localStorage.setItem(LS_KEY, JSON.stringify({ notes: state.notes, categories: state.categories, catColors: state.catColors, catLocks: state.locks })); return true; } catch (e) { return false; } },
     async saveNote(n, state) { return this._persist(state); },
     async deleteNote(id, state) { return this._persist(state); },
     async saveCategories(c, state) { return this._persist(state); },
@@ -365,11 +394,11 @@
     async load() {
       const [n, st] = await Promise.all([
         sb.from('notes').select('*').order('note_date', { ascending: false }),
-        sb.from('app_settings').select('categories, cat_colors').maybeSingle(),
+        sb.from('app_settings').select('*').maybeSingle(),
       ]);
       if (n.error) throw n.error;
       if (st.error) throw st.error;
-      return { notes: (n.data || []).map(rowToNote), categories: st.data ? st.data.categories : null, catColors: st.data ? st.data.cat_colors : null, hasSettings: !!st.data };
+      return { notes: (n.data || []).map(rowToNote), categories: st.data ? st.data.categories : null, catColors: st.data ? st.data.cat_colors : null, catLocks: st.data ? (st.data.cat_locks || {}) : {}, hasSettings: !!st.data };
     },
     async saveNote(n) {
       const { error } = await sb.from('notes').upsert(noteToRow(n, this.userId), { onConflict: 'id' });
@@ -383,7 +412,14 @@
       return true;
     },
     async saveCategories(c, state) {
-      const { error } = await sb.from('app_settings').upsert({ user_id: this.userId, categories: c, cat_colors: state.catColors }, { onConflict: 'user_id' });
+      const base = { user_id: this.userId, categories: c, cat_colors: state.catColors };
+      let { error } = await sb.from('app_settings').upsert(this.noLockCol ? base : { ...base, cat_locks: state.locks }, { onConflict: 'user_id' });
+      if (error && /cat_locks/.test((error.message || '') + (error.details || ''))) {
+        // schema.sql 의 잠금 컬럼 추가 SQL 을 아직 실행하지 않은 경우: 잠금 외 기능은 그대로 동작
+        this.noLockCol = true;
+        ({ error } = await sb.from('app_settings').upsert(base, { onConflict: 'user_id' }));
+        if (!error && Object.keys(state.locks).length) { const e = new Error('LOCK_COLUMN_MISSING'); e.lockMissing = true; throw e; }
+      }
       if (error) throw error;
       return true;
     },
@@ -410,7 +446,7 @@
 
   /* ───────── 상태 ───────── */
   const _t = new Date();
-  const state = { notes: [], categories: ['홈', '작업', '일기', 'Work'], filter: '전체', q: '', date: '', catColors: {}, cal: { y: _t.getFullYear(), m: _t.getMonth() } };
+  const state = { notes: [], categories: ['홈', '작업', '일기', 'Work'], filter: '전체', q: '', date: '', catColors: {}, locks: {}, unlocked: new Set(), cal: { y: _t.getFullYear(), m: _t.getMonth() } };
 
   const seed = () => [
     { id: uid(), category: '일기', title: '', body: '', images: [], date: '2026-10-23', updatedAt: 4 },
@@ -450,6 +486,91 @@
   };
   const safe = async (p) => { try { const ok = await p; if (ok === false) persistFail(); } catch (e) { console.error(e); persistFail(e); } };
 
+  /* ───────── 카테고리 잠금 ─────────
+     비밀번호는 PBKDF2(SHA-256, 15만 회 + 무작위 salt) 해시로만 저장합니다. (원문 비밀번호는 저장하지 않음)
+     ※ 화면 잠금입니다. 메모 내용 자체를 암호화하지는 않습니다. */
+  const isLocked = (c) => !!(c && state.locks[c]);
+  const isOpen = (c) => !isLocked(c) || state.unlocked.has(c);
+  const hiddenNote = (n) => !isOpen(n.category);
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = (t) => Uint8Array.from(atob(t), (ch) => ch.charCodeAt(0));
+  const ITER = 150000;
+  async function pwHash(pw, saltB64, iter) {
+    if (!(window.crypto && crypto.subtle)) throw new Error('이 브라우저에서는 잠금 기능을 쓸 수 없어요 (https 필요)');
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(saltB64), iterations: iter || ITER }, key, 256));
+  }
+  async function makeLock(pw) {
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    return { s: salt, h: await pwHash(pw, salt, ITER), i: ITER };
+  }
+  async function checkPw(cat, pw) { const L = state.locks[cat]; return !!L && (await pwHash(pw, L.s, L.i)) === L.h; }
+  let failCount = 0, coolUntil = 0;
+
+  // 공용 비밀번호 창. confirm=true 면 확인 칸도 보여 줌. 취소하면 null
+  function askPw({ title, desc, confirm, okText, verify }) {
+    return new Promise((resolve) => {
+      const dlg = $('#pwDlg'), p1 = $('#pw1'), p2 = $('#pw2'), err = $('#pwErr');
+      $('#pwTitle').textContent = title; $('#pwDesc').textContent = desc || ''; $('#pwOk').textContent = okText || '확인';
+      p1.value = ''; p2.value = ''; p2.hidden = !confirm; err.textContent = ''; dlg.hidden = false; setTimeout(() => p1.focus(), 30);
+      const done = (v) => { dlg.hidden = true; $('#pwForm').onsubmit = null; $('#pwCancel').onclick = null; dlg.onclick = null; p1.value = ''; p2.value = ''; resolve(v); };
+      $('#pwCancel').onclick = () => done(null);
+      dlg.onclick = (e) => { if (e.target === dlg) done(null); };
+      $('#pwForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const v = p1.value;
+        if (confirm) {
+          if (v.length < 4) { err.textContent = '비밀번호는 4자 이상으로 정하세요.'; return; }
+          if (v !== p2.value) { err.textContent = '두 비밀번호가 서로 달라요.'; return; }
+        } else if (!v) { err.textContent = '비밀번호를 입력하세요.'; return; }
+        if (verify) {
+          const wait = Math.ceil((coolUntil - Date.now()) / 1000);
+          if (wait > 0) { err.textContent = `잠시 후 다시 시도하세요 (${wait}초)`; return; }
+          let ok = false;
+          try { ok = await verify(v); } catch (ex) { err.textContent = ex.message; return; }
+          if (!ok) {
+            failCount++; p1.value = ''; p1.focus();
+            if (failCount >= 5) { coolUntil = Date.now() + 30000; failCount = 0; err.textContent = '5번 틀렸어요. 30초 뒤에 다시 시도하세요.'; }
+            else err.textContent = '비밀번호가 맞지 않아요.';
+            return;
+          }
+          failCount = 0;
+        }
+        done(v);
+      };
+    });
+  }
+  // 잠긴 카테고리 열기 (성공 시 true)
+  async function unlockCat(cat) {
+    if (isOpen(cat)) return true;
+    const v = await askPw({ title: `🔒 ${cat}`, desc: '비밀번호를 입력하면 이 카테고리의 메모가 보여요.', okText: '열기', verify: (pw) => checkPw(cat, pw) });
+    if (v === null) return false;
+    state.unlocked.add(cat); return true;
+  }
+  function relockAll() {
+    if (!state.unlocked.size) return;
+    state.unlocked.clear();
+    if (isLocked(state.filter)) state.filter = '전체';
+    renderChips(); renderList();
+    if ($('#catModal').classList.contains('open')) renderCatRows();
+  }
+  async function saveLocks() {
+    try { await store.saveCategories(state.categories, state); return true; }
+    catch (e) {
+      console.error(e);
+      if (e && e.lockMissing) toast('잠금은 이 기기에만 적용됐어요. schema.sql 의 "잠금 컬럼" SQL 을 실행하세요');
+      else persistFail(e);
+      return false;
+    }
+  }
+  // 앱을 1분 넘게 벗어났다가 돌아오면 자동으로 다시 잠금
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 60000 && !cur) relockAll();
+    hiddenAt = 0;
+  });
+
   /* ───────── 목록 렌더 ───────── */
   function renderChips() {
     const box = $('#chipList'); box.textContent = '';
@@ -460,8 +581,12 @@
         b.classList.add('colored'); b.style.setProperty('--cc', colorOf(c).fg);
         const dot = document.createElement('span'); dot.className = 'cd'; b.appendChild(dot);
       }
+      if (c !== '전체' && isLocked(c)) { const lk = document.createElement('span'); lk.className = 'lk'; lk.textContent = isOpen(c) ? '🔓' : '🔒'; b.appendChild(lk); }
       b.appendChild(document.createTextNode(c));
-      b.onclick = () => { state.filter = c; renderChips(); renderList(); };
+      b.onclick = async () => {
+        if (c !== '전체' && !isOpen(c) && !(await unlockCat(c))) return;
+        state.filter = c; renderChips(); renderList();
+      };
       box.appendChild(b);
     });
   }
@@ -469,6 +594,7 @@
   function visibleNotes() {
     const q = state.q.trim().toLowerCase();
     return state.notes
+      .filter((n) => !hiddenNote(n))
       .filter((n) => state.filter === '전체' || n.category === state.filter)
       .filter((n) => !state.date || n.date === state.date)
       .filter((n) => !q || (n.title + '\n' + n.body + '\n' + (n.items || []).map((i) => i.text).join('\n')).toLowerCase().includes(q))
@@ -479,6 +605,11 @@
     const list = $('#list'); list.textContent = '';
     renderCalendar(); renderDateBar();
     const items = visibleNotes();
+    if (state.filter !== '전체' && !isOpen(state.filter)) {
+      const e = document.createElement('div'); e.className = 'lockedbox';
+      e.innerHTML = '<div class="big">🔒</div>잠긴 카테고리예요.';
+      list.appendChild(e); return;
+    }
     if (!items.length) {
       const e = document.createElement('div'); e.className = 'empty';
       e.textContent = state.q ? '검색 결과가 없어요.' : state.date ? '이 날짜에는 메모가 없어요.\n+ 버튼으로 이 날짜의 메모를 적어보세요.' : '아직 메모가 없어요.\n오른쪽 아래 + 버튼으로 첫 메모를 적어보세요.';
@@ -528,7 +659,7 @@
     const g = $('#calGrid'); g.textContent = '';
     ['일', '월', '화', '수', '목', '금', '토'].forEach((d) => { const e = document.createElement('div'); e.className = 'dow'; e.textContent = d; g.appendChild(e); });
     const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
-    const has = new Set(state.notes.filter((n) => state.filter === '전체' || n.category === state.filter).map((n) => n.date));
+    const has = new Set(state.notes.filter((n) => !hiddenNote(n) && (state.filter === '전체' || n.category === state.filter)).map((n) => n.date));
     for (let i = 0; i < first; i++) { const e = document.createElement('div'); e.className = 'day blank'; g.appendChild(e); }
     const tk = today();
     for (let d = 1; d <= days; d++) {
@@ -596,7 +727,7 @@
   function tintCat() { const sel = $('#eCat'); sel.style.background = colorOf(sel.value).bg; sel.style.color = '#1A1A1A'; }
   function fillCatSelect(selected) {
     const sel = $('#eCat'); sel.textContent = '';
-    [['', '미분류'], ...state.categories.map((c) => [c, c])].forEach(([v, l]) => {
+    [['', '미분류'], ...state.categories.filter((c) => isOpen(c) || c === selected).map((c) => [c, c])].forEach(([v, l]) => {
       const o = document.createElement('option'); o.value = v; o.textContent = l; if (v === selected) o.selected = true; sel.appendChild(o);
     });
     tintCat();
@@ -627,7 +758,7 @@
   function openEditor(note, opts = {}) {
     const isNew = !note;
     const n = note ? JSON.parse(JSON.stringify(note)) : {
-      id: uid(), category: state.filter !== '전체' ? state.filter : (state.categories[0] || ''),
+      id: uid(), category: state.filter !== '전체' && isOpen(state.filter) ? state.filter : (state.categories.find(isOpen) || ''),
       title: '', body: '', images: [], date: state.date || today(), updatedAt: Date.now(),
     };
     cur = { note: n, isNew, deleteArmed: false };
@@ -715,12 +846,14 @@
     const box = $('#catRows'); box.textContent = '';
     state.categories.forEach((c, idx) => {
       const row = document.createElement('div'); row.className = 'crow';
-      const inp = document.createElement('input'); inp.value = c; inp.maxLength = 20;
+      const closed = !isOpen(c);
+      const inp = document.createElement('input'); inp.value = (isLocked(c) ? (closed ? '🔒 ' : '🔓 ') : '') + c; inp.maxLength = 22; inp.disabled = closed; if (isLocked(c)) inp.readOnly = true;
       const rename = async () => {
         const v = inp.value.trim();
         if (!v || v === c) { inp.value = c; return; }
         if (v === '전체' || state.categories.includes(v)) { toast('이미 있는 이름이에요'); inp.value = c; return; }
         state.categories[idx] = v; state.catColors[v] = state.catColors[c]; delete state.catColors[c];
+        if (state.locks[c]) { state.locks[v] = state.locks[c]; delete state.locks[c]; if (state.unlocked.delete(c)) state.unlocked.add(v); }
         const changed = state.notes.filter((n) => n.category === c);
         changed.forEach((n) => { n.category = v; });
         if (state.filter === c) state.filter = v;
@@ -734,7 +867,7 @@
       let armed = false;
       del.onclick = async () => {
         if (!armed) { armed = true; del.textContent = '확인'; setTimeout(() => { armed = false; del.textContent = '삭제'; }, 3000); return; }
-        state.categories.splice(idx, 1); delete state.catColors[c];
+        state.categories.splice(idx, 1); delete state.catColors[c]; delete state.locks[c]; state.unlocked.delete(c);
         const changed = state.notes.filter((n) => n.category === c);
         changed.forEach((n) => { n.category = ''; });
         if (state.filter === c) state.filter = '전체';
@@ -742,16 +875,57 @@
         for (const n of changed) await safe(store.saveNote(n, state));
         renderCatRows(); renderChips(); renderList();
       };
+      del.disabled = closed; if (closed) del.style.opacity = '.45';
       row.style.marginBottom = '8px'; row.append(inp, del); box.appendChild(row);
       const sw = document.createElement('div'); sw.className = 'swatches';
       PALETTE.forEach((pl, k) => {
         const sb = document.createElement('button'); sb.className = 'sw' + (state.catColors[c] === k ? ' on' : '');
         sb.style.background = pl.bg; sb.style.borderColor = pl.fg; sb.setAttribute('aria-label', c + ' 색상 ' + (k + 1));
+        sb.disabled = closed;
         sb.onclick = async () => { state.catColors[c] = k; await safe(store.saveCategories(state.categories, state)); renderCatRows(); renderChips(); renderList(); };
         sw.appendChild(sb);
       });
       box.appendChild(sw);
+      box.appendChild(lockControls(c));
     });
+  }
+  function lockControls(c) {
+    const r = document.createElement('div'); r.className = 'lockrow';
+    const pill = (txt, fn, cls) => { const b = document.createElement('button'); b.className = 'pill' + (cls ? ' ' + cls : ''); b.textContent = txt; b.onclick = fn; r.appendChild(b); return b; };
+    const refresh = () => { renderCatRows(); renderChips(); renderList(); };
+    if (!isLocked(c)) {
+      pill('🔒 잠금 설정', async () => {
+        const v = await askPw({ title: `🔒 ${c} 잠금`, desc: '이 카테고리를 열 때 쓸 비밀번호를 정하세요. (4자 이상)\n⚠ 잊어버리면 복구할 수 없어요.', confirm: true, okText: '잠그기' });
+        if (v === null) return;
+        try { state.locks[c] = await makeLock(v); } catch (e) { toast(e.message); return; }
+        state.unlocked.delete(c);
+        if (state.filter === c) state.filter = '전체';
+        await saveLocks(); refresh(); toast('잠금을 설정했어요');
+      });
+      return r;
+    }
+    if (!isOpen(c)) {
+      const st = document.createElement('span'); st.className = 'lstate'; st.textContent = '잠겨 있음'; r.appendChild(st);
+      pill('🔓 열기', async () => { if (await unlockCat(c)) refresh(); }, 'primary');
+      return r;
+    }
+    const st = document.createElement('span'); st.className = 'lstate'; st.textContent = '열려 있음'; r.appendChild(st);
+    pill('지금 잠그기', () => { state.unlocked.delete(c); if (state.filter === c) state.filter = '전체'; refresh(); toast('잠갔어요'); });
+    pill('비밀번호 변경', async () => {
+      const cur0 = await askPw({ title: '비밀번호 변경', desc: '현재 비밀번호를 입력하세요.', verify: (pw) => checkPw(c, pw) });
+      if (cur0 === null) return;
+      const v = await askPw({ title: '새 비밀번호', desc: '새 비밀번호를 정하세요. (4자 이상)', confirm: true, okText: '변경' });
+      if (v === null) return;
+      try { state.locks[c] = await makeLock(v); } catch (e) { toast(e.message); return; }
+      await saveLocks(); toast('비밀번호를 바꿨어요');
+    });
+    pill('잠금 삭제', async () => {
+      const v = await askPw({ title: '잠금 삭제', desc: '현재 비밀번호를 입력하면 잠금이 완전히 사라져요.', okText: '삭제', verify: (pw) => checkPw(c, pw) });
+      if (v === null) return;
+      delete state.locks[c]; state.unlocked.delete(c);
+      await saveLocks(); refresh(); toast('잠금을 삭제했어요');
+    }, 'danger');
+    return r;
   }
   $('#manageBtn').onclick = () => { renderCatRows(); renderAccount(); $('#catModal').classList.add('open'); };
   $('#cBack').onclick = () => $('#catModal').classList.remove('open');
@@ -791,7 +965,7 @@
         for (const r of (n.images || [])) { try { imgs.push(await dataUrlOf(r)); } catch (e) { /* 못 받은 사진은 건너뜀 */ } }
         notes.push({ ...n, images: imgs });
       }
-      const json = JSON.stringify({ app: 'EasyNote', version: 2, exportedAt: new Date().toISOString(), categories: state.categories, catColors: state.catColors, notes });
+      const json = JSON.stringify({ app: 'EasyNote', version: 2, exportedAt: new Date().toISOString(), categories: state.categories, catColors: state.catColors, catLocks: state.locks, notes });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `easynote-backup-${today()}.json`;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -821,6 +995,7 @@
       }
       (d.categories || []).forEach((c) => { if (!state.categories.includes(c)) state.categories.push(c); });
       Object.entries(d.catColors || {}).forEach(([k, v]) => { if (state.catColors[k] === undefined) state.catColors[k] = v; });
+      Object.entries(d.catLocks || {}).forEach(([k, v]) => { if (!state.locks[k] && state.categories.includes(k) && v && v.s && v.h) state.locks[k] = v; });
       ensureColors(); await store.saveCategories(state.categories, state);
       renderChips(); renderList(); renderCatRows(); amsg(`가져오기 완료 (메모 ${ok}개)`, 'ok');
     } catch (err) { amsg('가져오기 실패: ' + (err.message || err), 'err'); }
@@ -875,6 +1050,9 @@
     state.notes = data.notes.map((n) => ({ kind: 'text', items: [], images: [], ...n }));
     if (Array.isArray(data.categories)) state.categories = data.categories;
     if (data.catColors) state.catColors = data.catColors;
+    state.locks = (data.catLocks && typeof data.catLocks === 'object') ? data.catLocks : {};
+    [...state.unlocked].forEach((c) => { if (!state.locks[c]) state.unlocked.delete(c); });
+    if (isLocked(state.filter) && !isOpen(state.filter)) state.filter = '전체';
   }
   async function startApp(user) {
     SupabaseStore.userId = user ? user.id : null; SupabaseStore.email = user ? (user.email || '') : '';
