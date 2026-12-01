@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyNote</title>
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4F6FF0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EasyNote">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FFFCF6; --chip:#F0F0EE; --chip-text:#777; --accent:#1E9BFF; --accent-text:#fff;
+    --card:#FAE29C; --ink:#1A1A1A; --sub:#8C8878; --sheet:#FFFCF6; --line:#E8E3D3; --danger:#D64545;
+    --shadow:0 6px 18px rgba(30,155,255,.35);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#17150F; --chip:#2B2820; --chip-text:#B5B0A0; --card:#E9CF84; --ink:#1A1A1A; --sub:#7A7566;
+      --sheet:#1D1A13; --line:#34301F; --text:#F1EEE4; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text,var(--ink));font-family:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+  #app{max-width:560px;margin:0 auto;min-height:100dvh;padding-bottom:140px;position:relative}
+
+  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:max(10px,env(safe-area-inset-top)) 16px 8px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;height:40px}
+  .topbar h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.2px}
+  .iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--chip-text)}
+  .iconbtn:hover{background:var(--chip)}
+  #searchRow{padding:4px 0 8px}
+  #searchRow input{width:100%;height:42px;border-radius:21px;border:1px solid var(--line);background:var(--chip);padding:0 16px;font:inherit;color:inherit;outline:none}
+  #searchRow input:focus{border-color:var(--accent)}
+  .chips{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .chiplist{display:flex;gap:10px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none;padding:2px 0}
+  .chiplist::-webkit-scrollbar{display:none}
+  .chip{flex:none;height:40px;padding:0 20px;border-radius:20px;background:var(--chip);color:var(--chip-text);font-size:17px;font-weight:500;white-space:nowrap}
+  .chip.on{background:var(--accent);color:var(--accent-text);font-weight:700}
+  .chip .cd{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cc);margin-right:7px}
+  .chip.on.colored{background:var(--cc)}
+  .chip.on .cd{background:#fff}
+  .swatches{display:flex;gap:10px;margin:0 0 16px 4px}
+  .sw{width:26px;height:26px;border-radius:50%;border:2px solid;padding:0}
+  .sw.on{outline:2px solid var(--text,var(--ink));outline-offset:2px}
+  #manageBtn{flex:none;color:var(--chip-text)}
+  .chip .lk{margin-right:5px;font-size:14px}
+  .lockrow{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 18px 4px;align-items:center}
+  .lockrow .pill{height:32px;padding:0 13px;font-size:13px}
+  .lockrow .lstate{font-size:13px;color:var(--sub);margin-right:4px}
+  .crow input:disabled{opacity:.55}
+  .lockedbox{text-align:center;padding:56px 24px;color:var(--sub);line-height:1.7}
+  .lockedbox .big{font-size:44px;margin-bottom:6px}
+  .lockedbox .pill{margin-top:14px}
+  .dlgback{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px}
+  .dlgback[hidden]{display:none}
+  .dlg{width:100%;max-width:340px;background:var(--sheet);border-radius:20px;padding:22px 20px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  .dlg strong{font-size:18px}
+  .dlg .hint{margin:0}
+  .dlg input{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--chip);padding:0 14px;font:inherit;font-size:16px;color:inherit;outline:none}
+  .dlg input:focus{border-color:var(--accent)}
+  .dlg .derr{margin:0;min-height:18px;color:var(--danger);font-size:13px}
+  .dlg .dbtns{display:flex;gap:8px;justify-content:flex-end}
+
+  .tbtns{display:flex;gap:2px}
+  #calPanel{background:var(--chip);border-radius:18px;padding:12px;margin:4px 0 8px}
+  .calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:6px}
+  .calhead strong{font-size:16px;flex:1;text-align:center}
+  .calhead .iconbtn{width:34px;height:34px}
+  .calhead .today-btn{height:30px;padding:0 12px;border-radius:15px;background:var(--bg);color:var(--chip-text);font-size:13px;font-weight:500}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+  .dow{font-size:12px;color:var(--sub);padding:4px 0}
+  .day{position:relative;height:40px;border-radius:12px;font-size:15px;display:grid;place-items:center;color:var(--text,var(--ink))}
+  .day.blank{pointer-events:none}
+  .day.today{outline:1.5px solid var(--accent);outline-offset:-1.5px}
+  .day.sel{background:var(--accent);color:#fff;font-weight:700}
+  .day .dot{position:absolute;bottom:3px;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:50%;background:#E5322D}
+  #dateBar{display:flex;align-items:center;justify-content:space-between;background:var(--chip);color:var(--chip-text);border-radius:14px;padding:6px 6px 6px 14px;margin:4px 0 6px;font-size:14px}
+  #dateBar[hidden]{display:none}
+  #dateBar button{height:30px;padding:0 12px;border-radius:15px;background:var(--bg);font-size:13px}
+
+  #list{padding:10px 16px;display:flex;flex-direction:column;gap:12px}
+  .card{display:grid;grid-template-columns:1fr auto;gap:14px;text-align:left;width:100%;background:var(--card);color:var(--ink);border-radius:18px;padding:20px 20px 16px;min-height:132px;transition:transform .12s}
+  .card:active{transform:scale(.985)}
+  .ctext{display:flex;flex-direction:column;min-width:0;min-height:96px}
+  .ctitle{font-size:19px;font-weight:700;line-height:1.35;word-break:break-word;margin-bottom:8px}
+  .cbody{font-size:15.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .cdate{margin-top:auto;padding-top:12px;font-size:13.5px;color:rgba(26,26,26,.5)}
+  .cthumb{width:112px;height:112px;border-radius:10px;object-fit:cover;align-self:start;background:rgba(0,0,0,.08)}
+  .card:not(:has(.cthumb)){grid-template-columns:1fr}
+  .empty{text-align:center;color:var(--sub);padding:80px 20px;line-height:1.7}
+
+  #fab{position:fixed;right:max(18px,calc(50% - 280px + 18px));bottom:calc(88px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:var(--shadow);z-index:6}
+  #fab:active{transform:scale(.94)}
+  #quick{position:fixed;right:max(30px,calc(50% - 280px + 30px));bottom:calc(30px + env(safe-area-inset-bottom));width:46px;height:46px;border-radius:50%;background:#fff;color:#333;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.18);z-index:6}
+
+  .card{cursor:pointer}
+  .citems{display:flex;flex-direction:column;gap:6px}
+  .citem{display:flex;gap:9px;align-items:flex-start;font-size:15.5px;line-height:1.45}
+  .cbox{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid rgba(26,26,26,.55);margin-top:1px;display:grid;place-items:center;font-size:13px;line-height:1;color:#fff;font-weight:700}
+  .citem.done .cbox{background:rgba(26,26,26,.6);border-color:transparent}
+  .citem.done .ctxt{text-decoration:line-through;opacity:.5}
+  .cmore{font-size:13px;color:rgba(26,26,26,.5);padding-left:29px}
+
+  /* sheets */
+  .sheet{position:fixed;inset:0;z-index:20;background:var(--sheet);transform:translateY(100%);visibility:hidden;transition:transform .25s ease,visibility .25s;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+  .sheet.open{transform:none;visibility:visible}
+  .ebar{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 8px}
+  .ebar .spacer{flex:1}
+  #eCat{height:38px;border-radius:19px;border:0;background:var(--chip);color:var(--chip-text);padding:0 14px;font:inherit;font-weight:500;outline:none}
+  .pill{height:38px;padding:0 16px;border-radius:19px;background:var(--chip);color:var(--chip-text);font-weight:500}
+  .pill.danger{color:var(--danger)}
+  .pill.primary{background:var(--accent);color:#fff;font-weight:700}
+  .ebody{flex:1;overflow-y:auto;padding:4px 20px 120px;display:flex;flex-direction:column;gap:6px}
+  #eTitle{border:0;outline:none;background:transparent;font:inherit;font-size:24px;font-weight:700;color:inherit;padding:8px 0;width:100%}
+  #eDate{align-self:flex-start;border:0;background:transparent;color:var(--sub);font:inherit;font-size:14px;padding:0 0 6px;outline:none}
+  #eBody{border:0;outline:none;background:transparent;font:inherit;font-size:17px;line-height:1.65;color:inherit;resize:none;min-height:38vh;width:100%}
+  #eList{display:flex;flex-direction:column;gap:2px;min-height:30vh}
+  #eList[hidden]{display:none}
+  .erow{display:flex;align-items:center;gap:12px}
+  .erow input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none;margin:0}
+  .erow input[type=text]{flex:1;min-width:0;border:0;border-bottom:1px solid transparent;background:transparent;font:inherit;font-size:17px;padding:10px 0;color:inherit;outline:none}
+  .erow input[type=text]:focus{border-bottom-color:var(--line)}
+  .erow.done input[type=text]{text-decoration:line-through;opacity:.5}
+  .erow .x{width:30px;height:30px;color:var(--sub);font-size:20px;flex:none}
+  .addrow{align-self:flex-start;margin-top:6px;height:38px;padding:0 14px;border-radius:19px;background:var(--chip);color:var(--chip-text);font-weight:500}
+  #eBody[hidden]{display:none}
+  #eImgs{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .eimg{position:relative;width:104px;height:104px}
+  .eimg img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+  .eimg button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#222;color:#fff;font-size:14px;line-height:24px}
+  .etools{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--sheet);border-top:1px solid var(--line);display:flex;gap:10px}
+
+  #catModal{align-items:stretch}
+  .crow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .crow input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);padding:0 14px;font:inherit;color:inherit;outline:none}
+  .crow input:focus{border-color:var(--accent)}
+  .hint{font-size:13px;color:var(--sub);line-height:1.6;margin-top:18px}
+  .mode{display:inline-block;background:var(--chip);color:var(--chip-text);border-radius:10px;padding:2px 10px;font-size:12.5px}
+
+  #login{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+  #login[hidden]{display:none}
+  .logincard{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+  .logincard h2{margin:0;font-size:34px;font-weight:700;color:var(--accent);letter-spacing:-.5px}
+  .logincard .sub{margin:0 0 8px;color:var(--sub)}
+  .logincard input{height:50px;border-radius:14px;border:1px solid var(--line);background:var(--chip);padding:0 16px;font:inherit;font-size:16px;color:inherit;outline:none}
+  .logincard input:focus{border-color:var(--accent)}
+  .logincard .pill{height:50px;border-radius:25px;font-size:16px}
+  .logincard .pill:disabled{opacity:.6}
+  .logincard .err{margin:0;min-height:20px;color:var(--danger);font-size:14px;white-space:pre-line}
+  body.locked #app{display:none}
+  #modeBanner{margin:6px 0 2px;padding:8px 12px;border-radius:12px;background:#FFF4E0;color:#8A5A00;font-size:13px;line-height:1.5}
+  #modeBanner[hidden]{display:none}
+  #lightbox{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center}
+  #lightbox.open{display:flex}
+  #lightbox img{max-width:96vw;max-height:92vh;object-fit:contain;border-radius:6px}
+  .eimg img{cursor:zoom-in}
+  .settings{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+  .settings h3{margin:0 0 12px;font-size:16px}
+  .settings label{display:block;font-size:13px;color:var(--sub);margin-bottom:10px}
+  .settings label input{display:block;width:100%;margin-top:4px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);padding:0 14px;font:inherit;font-size:15px;color:inherit;outline:none}
+  .settings label input:focus{border-color:var(--accent)}
+  .srow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  #cfgMsg{white-space:pre-line;margin-top:8px}
+  #cfgMsg.err{color:var(--danger)}
+  #cfgMsg.ok{color:#2FA37A}
+
+  #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:88vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="topbar">
+      <h1>EasyNote</h1>
+      <div class="tbtns">
+        <button class="iconbtn" id="calBtn" aria-label="달력" aria-expanded="false">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+        </button>
+        <button class="iconbtn" id="searchBtn" aria-label="검색">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="calPanel" hidden>
+      <div class="calhead">
+        <button class="iconbtn" id="calPrev" aria-label="이전 달"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <strong id="calTitle"></strong>
+        <button class="today-btn" id="calToday">오늘</button>
+        <button class="iconbtn" id="calNext" aria-label="다음 달"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="calgrid" id="calGrid"></div>
+    </div>
+    <div id="dateBar" hidden><span id="dateBarText"></span><button id="dateClear">날짜 해제</button></div>
+    <div id="modeBanner" hidden>테스트 모드입니다. 메모가 이 브라우저에만 저장돼요. web/config.js 에 Supabase 정보를 넣으면 클라우드에 저장됩니다.</div>
+    <div id="searchRow" hidden><input id="q" type="search" placeholder="제목·내용 검색" autocomplete="off"></div>
+    <nav class="chips">
+      <div class="chiplist" id="chipList"></div>
+      <button class="iconbtn" id="manageBtn" aria-label="카테고리 관리">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="9" height="9" rx="2.5"/><rect x="16" y="3" width="9" height="9" rx="2.5"/><rect x="3" y="16" width="9" height="9" rx="2.5"/><path d="M20.5 16v9M16 20.5h9"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="list"></main>
+
+  <button id="fab" aria-label="새 메모">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button id="quick" aria-label="텍스트로 빠른 메모">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M9 9h6M12 9v6"/></svg>
+  </button>
+</div>
+
+<!-- 편집기 -->
+<section class="sheet" id="editor" aria-label="메모 편집">
+  <div class="ebar">
+    <button class="iconbtn" id="eBack" aria-label="뒤로">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <select id="eCat" aria-label="카테고리"></select>
+    <span class="spacer"></span>
+    <button class="pill danger" id="eDel">삭제</button>
+    <button class="pill primary" id="eDone">완료</button>
+  </div>
+  <div class="ebody">
+    <input id="eTitle" placeholder="제목" autocomplete="off">
+    <input id="eDate" type="date" aria-label="날짜">
+    <textarea id="eBody" placeholder="내용을 입력하세요"></textarea>
+    <div id="eList" hidden></div>
+    <div id="eImgs"></div>
+  </div>
+  <div class="etools">
+    <button class="pill" id="eAddImg">📷 사진 추가</button>
+    <button class="pill" id="eKind">☑ 체크리스트로 전환</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+</section>
+
+<!-- 비밀번호 입력창 -->
+<div class="dlgback" id="pwDlg" hidden>
+  <form class="dlg" id="pwForm" role="dialog" aria-modal="true" aria-labelledby="pwTitle" autocomplete="off">
+    <strong id="pwTitle"></strong>
+    <p class="hint" id="pwDesc"></p>
+    <input type="password" id="pw1" autocomplete="off" maxlength="64" placeholder="비밀번호">
+    <input type="password" id="pw2" autocomplete="off" maxlength="64" placeholder="비밀번호 확인" hidden>
+    <p class="derr" id="pwErr"></p>
+    <div class="dbtns"><button type="button" class="pill" id="pwCancel">취소</button><button type="submit" class="pill primary" id="pwOk">확인</button></div>
+  </form>
+</div>
+
+<!-- 카테고리 관리 -->
+<section class="sheet" id="catModal" aria-label="카테고리 관리">
+  <div class="ebar">
+    <button class="iconbtn" id="cBack" aria-label="뒤로">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong style="font-size:18px">카테고리 관리</strong>
+  </div>
+  <div class="ebody">
+    <div id="catRows"></div>
+    <div class="crow">
+      <input id="newCat" placeholder="새 카테고리 이름" maxlength="20">
+      <button class="pill primary" id="addCat">추가</button>
+    </div>
+    <p class="hint">이름은 입력 후 Enter 또는 칸 밖을 누르면 바뀝니다. 🔒 잠금을 걸면 비밀번호를 입력하기 전까지 그 카테고리의 메모가 목록·달력·검색에서 숨겨집니다. 카테고리를 지워도 메모는 남고 '전체'에서만 보입니다.<br>저장소: <span class="mode" id="modeLabel"></span></p>
+    <div class="settings">
+      <h3>계정 · 데이터</h3>
+      <p class="hint" id="acctInfo" style="white-space:pre-line;margin-top:0"></p>
+      <div class="srow">
+        <button class="pill" id="btnExport">전체 내보내기 (JSON)</button>
+        <button class="pill" id="btnImport">가져오기</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <div class="srow"><button class="pill danger" id="btnLogout">로그아웃</button></div>
+      <p class="hint" id="acctMsg"></p>
+    </div>
+  </div>
+</section>
+
+<div id="lightbox"><img id="lbImg" alt=""></div>
+
+<div id="login" hidden>
+  <form id="loginForm" class="logincard">
+    <h2>EasyNote</h2>
+    <p class="sub">내 메모에 로그인하세요</p>
+    <input id="loginEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="이메일">
+    <input id="loginPw" type="password" autocomplete="current-password" placeholder="비밀번호">
+    <button class="pill primary" id="loginBtn" type="submit">로그인</button>
+    <p class="err" id="loginErr"></p>
+  </form>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" crossorigin="anonymous"></script>
+
+<script>
+(() => {
+  /* ───────── 설정 ─────────
+     web/config.js 에 Supabase 프로젝트 URL 과 publishable(anon) 키를 넣으면 Supabase 모드,
+     비워 두면 이 브라우저에만 저장하는 테스트 모드로 동작합니다. */
+  const CFG = window.EASYNOTE_CONFIG || {};
+  const BUCKET = 'note-images';
+  const cfgOk = (v) => typeof v === 'string' && v.trim() !== '' && !/(xxxx|여기에|YOUR_|your-project)/i.test(v);
+  const HAS_CFG = cfgOk(CFG.SUPABASE_URL) && cfgOk(CFG.SUPABASE_ANON_KEY);
+  let sb = null, LIB_MISSING = false;
+  if (HAS_CFG) {
+    if (window.supabase && window.supabase.createClient) sb = window.supabase.createClient(CFG.SUPABASE_URL.trim(), CFG.SUPABASE_ANON_KEY.trim());
+    else LIB_MISSING = true;
+  }
+  const MODE = sb ? 'supabase' : 'local';
+
+  /* ───────── 유틸 ───────── */
+  const $ = (s) => document.querySelector(s);
+  const uid = () => { // Supabase 의 uuid 컬럼에 쓰이므로 반드시 UUID v4 형식
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  };
+  const pad = (n) => String(n).padStart(2, '0');
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  let toastTimer;
+  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); };
+
+  /* ───────── 이미지 도우미 ───────── */
+  // 사진은 Supabase Storage 에 원본(.jpg)과 작은 미리보기(_t.jpg) 두 장으로 저장하고,
+  // 메모에는 원본 경로만 기록합니다. (테스트 모드에서는 data: URL 을 그대로 사용)
+  const isInline = (s) => typeof s === 'string' && s.startsWith('data:');
+  const thumbOf = (ref) => (isInline(ref) ? ref : ref.replace(/\.jpg$/, '_t.jpg'));
+  function resizeBlob(file, max, quality) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image decode failed')); };
+      img.onload = () => {
+        const sc = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/jpeg', quality);
+      };
+      img.src = url;
+    });
+  }
+  const blobToDataURL = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+  const readText = (file) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsText(file); });
+
+  const urlCache = new Map(); // 스토리지 경로 -> { url, exp }
+  const urlEntry = (p) => { const e = urlCache.get(p); return e && e.exp > Date.now() ? e : null; };
+  const imgSrc = (ref) => (isInline(ref) ? ref : ((urlEntry(ref) || {}).url || ''));
+  async function ensureUrls(paths) { // 비공개 버킷이라 임시 서명 URL(1시간)을 받아 씁니다
+    if (!sb) return false;
+    const need = [...new Set(paths.filter((p) => p && !isInline(p) && !urlEntry(p)))];
+    if (!need.length) return false;
+    try {
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(need, 3600);
+      if (error || !data) throw error || new Error('no data');
+      data.forEach((d) => { if (d && d.path) urlCache.set(d.path, { url: d.signedUrl || '', exp: Date.now() + (d.signedUrl ? 50 * 60e3 : 60e3) }); });
+      need.forEach((p) => { if (!urlCache.has(p)) urlCache.set(p, { url: '', exp: Date.now() + 60e3 }); });
+      return true;
+    } catch (e) { need.forEach((p) => urlCache.set(p, { url: '', exp: Date.now() + 30e3 })); return false; }
+  }
+
+  /* ───────── 저장소 어댑터 ───────── */
+  const rowToNote = (r) => ({ id: r.id, category: r.category || '', title: r.title || '', body: r.body || '', kind: r.kind || 'text', items: r.items || [], images: r.images || [], date: r.note_date, updatedAt: Date.parse(r.updated_at) || 0 });
+  const noteToRow = (n, userId) => ({ id: n.id, user_id: userId, category: n.category || '', title: n.title || '', body: n.body || '', kind: n.kind === 'checklist' ? 'checklist' : 'text', items: n.items || [], images: n.images || [], note_date: n.date || today() });
+
+  const LS_KEY = 'easynote.v1';
+  const LocalStore = {
+    mode: '이 브라우저 (테스트 모드)',
+    async load() { try { const r = localStorage.getItem(LS_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } },
+    _persist(state) { try { localStorage.setItem(LS_KEY, JSON.stringify({ notes: state.notes, categories: state.categories, catColors: state.catColors, catLocks: state.locks })); return true; } catch (e) { return false; } },
+    async saveNote(n, state) { return this._persist(state); },
+    async deleteNote(id, state) { return this._persist(state); },
+    async saveCategories(c, state) { return this._persist(state); },
+    async uploadImage(file) { return blobToDataURL(await resizeBlob(file, 900, 0.8)); },
+    async removeImages() { return true; },
+  };
+  const SupabaseStore = {
+    mode: 'Supabase 클라우드',
+    userId: null,
+    email: '',
+    async load() {
+      const [n, st] = await Promise.all([
+        sb.from('notes').select('*').order('note_date', { ascending: false }),
+        sb.from('app_settings').select('*').maybeSingle(),
+      ]);
+      if (n.error) throw n.error;
+      if (st.error) throw st.error;
+      return { notes: (n.data || []).map(rowToNote), categories: st.data ? st.data.categories : null, catColors: st.data ? st.data.cat_colors : null, catLocks: st.data ? (st.data.cat_locks || {}) : {}, hasSettings: !!st.data };
+    },
+    async saveNote(n) {
+      const { error } = await sb.from('notes').upsert(noteToRow(n, this.userId), { onConflict: 'id' });
+      if (error) throw error;
+      return true;
+    },
+    async deleteNote(id, state, imgs) {
+      const { error } = await sb.from('notes').delete().eq('id', id);
+      if (error) throw error;
+      await this.removeImages(imgs || []);
+      return true;
+    },
+    async saveCategories(c, state) {
+      const base = { user_id: this.userId, categories: c, cat_colors: state.catColors };
+      let { error } = await sb.from('app_settings').upsert(this.noLockCol ? base : { ...base, cat_locks: state.locks }, { onConflict: 'user_id' });
+      if (error && /cat_locks/.test((error.message || '') + (error.details || ''))) {
+        // schema.sql 의 잠금 컬럼 추가 SQL 을 아직 실행하지 않은 경우: 잠금 외 기능은 그대로 동작
+        this.noLockCol = true;
+        ({ error } = await sb.from('app_settings').upsert(base, { onConflict: 'user_id' }));
+        if (!error && Object.keys(state.locks).length) { const e = new Error('LOCK_COLUMN_MISSING'); e.lockMissing = true; throw e; }
+      }
+      if (error) throw error;
+      return true;
+    },
+    async uploadImage(file, noteId) {
+      const main = await resizeBlob(file, 1280, 0.8), thumb = await resizeBlob(file, 320, 0.7);
+      const base = `${this.userId}/${noteId}/${uid()}`;
+      const opt = { contentType: 'image/jpeg', upsert: false };
+      let r = await sb.storage.from(BUCKET).upload(base + '.jpg', main, opt);
+      if (r.error) throw r.error;
+      r = await sb.storage.from(BUCKET).upload(base + '_t.jpg', thumb, opt);
+      if (r.error) { await sb.storage.from(BUCKET).remove([base + '.jpg']); throw r.error; }
+      return base + '.jpg';
+    },
+    async removeImages(refs) {
+      const paths = [];
+      (refs || []).filter((r) => r && !isInline(r)).forEach((r) => paths.push(r, thumbOf(r)));
+      if (!paths.length) return true;
+      const { error } = await sb.storage.from(BUCKET).remove(paths);
+      if (error) console.warn('사진 삭제 실패', error);
+      return true;
+    },
+  };
+  const store = MODE === 'supabase' ? SupabaseStore : LocalStore;
+
+  /* ───────── 상태 ───────── */
+  const _t = new Date();
+  const state = { notes: [], categories: ['홈', '작업', '일기', 'Work'], filter: '전체', q: '', date: '', catColors: {}, locks: {}, unlocked: new Set(), cal: { y: _t.getFullYear(), m: _t.getMonth() } };
+
+  const seed = () => [
+    { id: uid(), category: '일기', title: '', body: '', images: [], date: '2026-10-23', updatedAt: 4 },
+    { id: uid(), category: '일기', title: '핵융합에서지연구원,35도 아직 덥다', body: '', images: [], date: '2026-08-20', updatedAt: 3 },
+    { id: uid(), category: '일기', title: '운동', body: '오랫만에 운동장에 옴.\n점심 먹으러 형섭형님과..문흥동 미꾸미꾸.', images: [], date: '2026-08-11', updatedAt: 2 },
+    { id: uid(), category: '작업', kind: 'checklist', title: '이번 주 할 일', body: '', images: [], date: '2026-11-30', updatedAt: 5,
+      items: [{ id: uid(), text: 'EasyNote 테스트 버전 확인', done: true }, { id: uid(), text: 'NAS 서버 API 만들기', done: false }, { id: uid(), text: 'GitHub 저장소 연결', done: false }] },
+    { id: uid(), category: '작업', title: '미팅', body: '전남대학교 후문 투썸플레이스에서 4층 사장님과 미팅을 했다. 반려동물 전용 암 예방 및 치료도항 총판사업에 관한 건이다.', images: [], date: '2026-08-11', updatedAt: 1 },
+  ];
+
+  /* ───────── 카테고리 색상 ───────── */
+  const PALETTE = [
+    { bg: '#FAE29C', fg: '#C99A00' }, // 노랑
+    { bg: '#BFE8D4', fg: '#2FA37A' }, // 민트
+    { bg: '#BCDDF7', fg: '#2F8FDB' }, // 하늘
+    { bg: '#D9CCF2', fg: '#7C5CD6' }, // 보라
+    { bg: '#F9C9D4', fg: '#E0557F' }, // 분홍
+    { bg: '#FAD3B5', fg: '#E8742E' }, // 주황
+    { bg: '#DCEBA9', fg: '#7FA21A' }, // 연두
+  ];
+  const NEUTRAL = { bg: '#E6E2D6', fg: '#8A8574' };
+  const DEFAULT_COLORS = { '홈': 1, '작업': 2, '일기': 0, 'Work': 3 };
+  const colorOf = (cat) => (cat ? PALETTE[(state.catColors[cat] ?? 0) % PALETTE.length] : NEUTRAL);
+  function ensureColors() {
+    state.categories.forEach((c) => {
+      if (state.catColors[c] !== undefined) return;
+      const used = new Set(Object.values(state.catColors));
+      let k = DEFAULT_COLORS[c];
+      if (k === undefined || used.has(k)) { k = PALETTE.findIndex((_, i) => !used.has(i)); if (k < 0) k = state.categories.indexOf(c) % PALETTE.length; }
+      state.catColors[c] = k;
+    });
+  }
+
+  const persistFail = (e) => {
+    if (e && (e.code === 'PGRST301' || /JWT|not authenticated/i.test(e.message || ''))) { toast('로그인이 만료됐어요. 다시 로그인하세요'); showLogin(); return; }
+    toast(MODE === 'supabase' ? '저장 실패: 인터넷 연결을 확인하세요' : '저장 실패: 브라우저 저장 공간이 가득 찼어요');
+  };
+  const safe = async (p) => { try { const ok = await p; if (ok === false) persistFail(); } catch (e) { console.error(e); persistFail(e); } };
+
+  /* ───────── 카테고리 잠금 ─────────
+     비밀번호는 PBKDF2(SHA-256, 15만 회 + 무작위 salt) 해시로만 저장합니다. (원문 비밀번호는 저장하지 않음)
+     ※ 화면 잠금입니다. 메모 내용 자체를 암호화하지는 않습니다. */
+  const isLocked = (c) => !!(c && state.locks[c]);
+  const isOpen = (c) => !isLocked(c) || state.unlocked.has(c);
+  const hiddenNote = (n) => !isOpen(n.category);
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = (t) => Uint8Array.from(atob(t), (ch) => ch.charCodeAt(0));
+  const ITER = 150000;
+  async function pwHash(pw, saltB64, iter) {
+    if (!(window.crypto && crypto.subtle)) throw new Error('이 브라우저에서는 잠금 기능을 쓸 수 없어요 (https 필요)');
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(saltB64), iterations: iter || ITER }, key, 256));
+  }
+  async function makeLock(pw) {
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    return { s: salt, h: await pwHash(pw, salt, ITER), i: ITER };
+  }
+  async function checkPw(cat, pw) { const L = state.locks[cat]; return !!L && (await pwHash(pw, L.s, L.i)) === L.h; }
+  let failCount = 0, coolUntil = 0;
+
+  // 공용 비밀번호 창. confirm=true 면 확인 칸도 보여 줌. 취소하면 null
+  function askPw({ title, desc, confirm, okText, verify }) {
+    return new Promise((resolve) => {
+      const dlg = $('#pwDlg'), p1 = $('#pw1'), p2 = $('#pw2'), err = $('#pwErr');
+      $('#pwTitle').textContent = title; $('#pwDesc').textContent = desc || ''; $('#pwOk').textContent = okText || '확인';
+      p1.value = ''; p2.value = ''; p2.hidden = !confirm; err.textContent = ''; dlg.hidden = false; setTimeout(() => p1.focus(), 30);
+      const done = (v) => { dlg.hidden = true; $('#pwForm').onsubmit = null; $('#pwCancel').onclick = null; dlg.onclick = null; p1.value = ''; p2.value = ''; resolve(v); };
+      $('#pwCancel').onclick = () => done(null);
+      dlg.onclick = (e) => { if (e.target === dlg) done(null); };
+      $('#pwForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const v = p1.value;
+        if (confirm) {
+          if (v.length < 4) { err.textContent = '비밀번호는 4자 이상으로 정하세요.'; return; }
+          if (v !== p2.value) { err.textContent = '두 비밀번호가 서로 달라요.'; return; }
+        } else if (!v) { err.textContent = '비밀번호를 입력하세요.'; return; }
+        if (verify) {
+          const wait = Math.ceil((coolUntil - Date.now()) / 1000);
+          if (wait > 0) { err.textContent = `잠시 후 다시 시도하세요 (${wait}초)`; return; }
+          let ok = false;
+          try { ok = await verify(v); } catch (ex) { err.textContent = ex.message; return; }
+          if (!ok) {
+            failCount++; p1.value = ''; p1.focus();
+            if (failCount >= 5) { coolUntil = Date.now() + 30000; failCount = 0; err.textContent = '5번 틀렸어요. 30초 뒤에 다시 시도하세요.'; }
+            else err.textContent = '비밀번호가 맞지 않아요.';
+            return;
+          }
+          failCount = 0;
+        }
+        done(v);
+      };
+    });
+  }
+  // 잠긴 카테고리 열기 (성공 시 true)
+  async function unlockCat(cat) {
+    if (isOpen(cat)) return true;
+    const v = await askPw({ title: `🔒 ${cat}`, desc: '비밀번호를 입력하면 이 카테고리의 메모가 보여요.', okText: '열기', verify: (pw) => checkPw(cat, pw) });
+    if (v === null) return false;
+    state.unlocked.add(cat); return true;
+  }
+  function relockAll() {
+    if (!state.unlocked.size) return;
+    state.unlocked.clear();
+    if (isLocked(state.filter)) state.filter = '전체';
+    renderChips(); renderList();
+    if ($('#catModal').classList.contains('open')) renderCatRows();
+  }
+  async function saveLocks() {
+    try { await store.saveCategories(state.categories, state); return true; }
+    catch (e) {
+      console.error(e);
+      if (e && e.lockMissing) toast('잠금은 이 기기에만 적용됐어요. schema.sql 의 "잠금 컬럼" SQL 을 실행하세요');
+      else persistFail(e);
+      return false;
+    }
+  }
+  // 앱을 1분 넘게 벗어났다가 돌아오면 자동으로 다시 잠금
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 60000 && !cur) relockAll();
+    hiddenAt = 0;
+  });
+
+  /* ───────── 목록 렌더 ───────── */
+  function renderChips() {
+    const box = $('#chipList'); box.textContent = '';
+    ['전체', ...state.categories].forEach((c) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (c === state.filter ? ' on' : '');
+      if (c !== '전체') {
+        b.classList.add('colored'); b.style.setProperty('--cc', colorOf(c).fg);
+        const dot = document.createElement('span'); dot.className = 'cd'; b.appendChild(dot);
+      }
+      if (c !== '전체' && isLocked(c)) { const lk = document.createElement('span'); lk.className = 'lk'; lk.textContent = isOpen(c) ? '🔓' : '🔒'; b.appendChild(lk); }
+      b.appendChild(document.createTextNode(c));
+      b.onclick = async () => {
+        if (c !== '전체' && !isOpen(c) && !(await unlockCat(c))) return;
+        state.filter = c; renderChips(); renderList();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function visibleNotes() {
+    const q = state.q.trim().toLowerCase();
+    return state.notes
+      .filter((n) => !hiddenNote(n))
+      .filter((n) => state.filter === '전체' || n.category === state.filter)
+      .filter((n) => !state.date || n.date === state.date)
+      .filter((n) => !q || (n.title + '\n' + n.body + '\n' + (n.items || []).map((i) => i.text).join('\n')).toLowerCase().includes(q))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0));
+  }
+
+  function renderList() {
+    const list = $('#list'); list.textContent = '';
+    renderCalendar(); renderDateBar();
+    const items = visibleNotes();
+    if (state.filter !== '전체' && !isOpen(state.filter)) {
+      const e = document.createElement('div'); e.className = 'lockedbox';
+      e.innerHTML = '<div class="big">🔒</div>잠긴 카테고리예요.';
+      list.appendChild(e); return;
+    }
+    if (!items.length) {
+      const e = document.createElement('div'); e.className = 'empty';
+      e.textContent = state.q ? '검색 결과가 없어요.' : state.date ? '이 날짜에는 메모가 없어요.\n+ 버튼으로 이 날짜의 메모를 적어보세요.' : '아직 메모가 없어요.\n오른쪽 아래 + 버튼으로 첫 메모를 적어보세요.';
+      e.style.whiteSpace = 'pre-line';
+      list.appendChild(e); return;
+    }
+    const missing = [];
+    items.forEach((n) => {
+      const b = document.createElement('div'); b.className = 'card'; b.setAttribute('role', 'button'); b.tabIndex = 0; b.style.background = colorOf(n.category).bg;
+      b.onkeydown = (e) => { if (e.key === 'Enter' && e.target === b) openEditor(n); };
+      const t = document.createElement('div'); t.className = 'ctext';
+      if (n.title) { const h = document.createElement('div'); h.className = 'ctitle'; h.textContent = n.title; t.appendChild(h); }
+      if (n.body) { const p = document.createElement('div'); p.className = 'cbody'; p.textContent = n.body; t.appendChild(p); }
+      const isCL = n.kind === 'checklist' && n.items && n.items.length;
+      if (isCL) {
+        const ul = document.createElement('div'); ul.className = 'citems';
+        n.items.slice(0, 5).forEach((it) => {
+          const r = document.createElement('div'); r.className = 'citem' + (it.done ? ' done' : '');
+          const box = document.createElement('span'); box.className = 'cbox'; box.textContent = it.done ? '✓' : '';
+          const tx = document.createElement('span'); tx.className = 'ctxt'; tx.textContent = it.text;
+          r.append(box, tx);
+          r.onclick = async (e) => { e.stopPropagation(); it.done = !it.done; n.updatedAt = Date.now(); await safe(store.saveNote(n, state)); renderList(); };
+          ul.appendChild(r);
+        });
+        t.appendChild(ul);
+        if (n.items.length > 5) { const m = document.createElement('div'); m.className = 'cmore'; m.textContent = `+ ${n.items.length - 5}개 더`; t.appendChild(m); }
+      }
+      const d = document.createElement('div'); d.className = 'cdate';
+      d.textContent = n.date + (isCL ? ` · ${n.items.filter((i) => i.done).length}/${n.items.length} 완료` : ''); t.appendChild(d);
+      b.appendChild(t);
+      if (n.images && n.images[0]) {
+        const ref = thumbOf(n.images[0]), src = imgSrc(ref);
+        const im = document.createElement('img'); im.className = 'cthumb'; im.alt = ''; im.loading = 'lazy';
+        if (src) im.src = src; else missing.push(ref);
+        b.appendChild(im);
+      }
+      b.onclick = () => openEditor(n);
+      list.appendChild(b);
+    });
+    if (missing.length) ensureUrls(missing).then((ok) => { if (ok) renderList(); });
+  }
+
+  /* ───────── 달력 ───────── */
+  function renderCalendar() {
+    const { y, m } = state.cal;
+    $('#calTitle').textContent = `${y}년 ${m + 1}월`;
+    const g = $('#calGrid'); g.textContent = '';
+    ['일', '월', '화', '수', '목', '금', '토'].forEach((d) => { const e = document.createElement('div'); e.className = 'dow'; e.textContent = d; g.appendChild(e); });
+    const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+    const has = new Set(state.notes.filter((n) => !hiddenNote(n) && (state.filter === '전체' || n.category === state.filter)).map((n) => n.date));
+    for (let i = 0; i < first; i++) { const e = document.createElement('div'); e.className = 'day blank'; g.appendChild(e); }
+    const tk = today();
+    for (let d = 1; d <= days; d++) {
+      const key = `${y}-${pad(m + 1)}-${pad(d)}`;
+      const b = document.createElement('button'); b.className = 'day' + (key === tk ? ' today' : '') + (key === state.date ? ' sel' : '');
+      b.textContent = d;
+      b.setAttribute('aria-label', key + (has.has(key) ? ' 메모 있음' : ''));
+      if (has.has(key)) { const dot = document.createElement('span'); dot.className = 'dot'; b.appendChild(dot); }
+      b.onclick = () => { state.date = state.date === key ? '' : key; renderList(); };
+      g.appendChild(b);
+    }
+  }
+  function renderDateBar() {
+    $('#dateBar').hidden = !state.date;
+    $('#dateBarText').textContent = state.date ? `📅 ${state.date} 메모만 보는 중` : '';
+  }
+  function shiftMonth(delta) {
+    const d = new Date(state.cal.y, state.cal.m + delta, 1);
+    state.cal = { y: d.getFullYear(), m: d.getMonth() }; renderCalendar();
+  }
+  $('#calBtn').onclick = () => {
+    const p = $('#calPanel'); p.hidden = !p.hidden; $('#calBtn').setAttribute('aria-expanded', String(!p.hidden));
+    if (!p.hidden) { const base = state.date ? new Date(state.date + 'T00:00:00') : new Date(); state.cal = { y: base.getFullYear(), m: base.getMonth() }; renderCalendar(); }
+  };
+  $('#calPrev').onclick = () => shiftMonth(-1);
+  $('#calNext').onclick = () => shiftMonth(1);
+  $('#calToday').onclick = () => { const d = new Date(); state.cal = { y: d.getFullYear(), m: d.getMonth() }; renderCalendar(); };
+  $('#dateClear').onclick = () => { state.date = ''; renderList(); };
+
+  /* ───────── 편집기 ───────── */
+  let cur = null; // { note, isNew }
+  const defaultKind = (cat) => (cat === '작업' ? 'checklist' : 'text');
+  const blankItem = () => ({ id: uid(), text: '', done: false });
+  const isEmpty = (n) => !n.title.trim() && !n.body.trim() && !(n.images && n.images.length) && !(n.kind === 'checklist' && n.items.some((i) => i.text.trim()));
+
+  function renderKind() {
+    const cl = cur.note.kind === 'checklist';
+    $('#eBody').hidden = cl; $('#eList').hidden = !cl;
+    $('#eKind').textContent = cl ? '📝 일반 메모로 전환' : '☑ 체크리스트로 전환';
+    if (cl) renderItems();
+  }
+  function renderItems(focusIdx) {
+    const box = $('#eList'); box.textContent = '';
+    const items = cur.note.items;
+    items.forEach((it, i) => {
+      const row = document.createElement('div'); row.className = 'erow' + (it.done ? ' done' : '');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.done; cb.setAttribute('aria-label', '완료');
+      cb.onchange = () => { it.done = cb.checked; row.classList.toggle('done', it.done); autosave(); };
+      const tx = document.createElement('input'); tx.type = 'text'; tx.value = it.text; tx.placeholder = '할 일'; tx.autocomplete = 'off';
+      tx.oninput = () => { it.text = tx.value; autosave(); };
+      tx.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); items.splice(i + 1, 0, blankItem()); renderItems(i + 1); }
+        else if (e.key === 'Backspace' && !tx.value && items.length > 1) { e.preventDefault(); items.splice(i, 1); renderItems(Math.max(0, i - 1)); autosave(); }
+      };
+      const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', '항목 삭제');
+      x.onclick = () => { items.splice(i, 1); if (!items.length) items.push(blankItem()); renderItems(); autosave(); };
+      row.append(cb, tx, x); box.appendChild(row);
+    });
+    const add = document.createElement('button'); add.className = 'addrow'; add.textContent = '+ 항목 추가';
+    add.onclick = () => { items.push(blankItem()); renderItems(items.length - 1); };
+    box.appendChild(add);
+    if (focusIdx != null) { const el = box.querySelectorAll('.erow input[type=text]')[focusIdx]; if (el) el.focus(); }
+  }
+
+  function tintCat() { const sel = $('#eCat'); sel.style.background = colorOf(sel.value).bg; sel.style.color = '#1A1A1A'; }
+  function fillCatSelect(selected) {
+    const sel = $('#eCat'); sel.textContent = '';
+    [['', '미분류'], ...state.categories.filter((c) => isOpen(c) || c === selected).map((c) => [c, c])].forEach(([v, l]) => {
+      const o = document.createElement('option'); o.value = v; o.textContent = l; if (v === selected) o.selected = true; sel.appendChild(o);
+    });
+    tintCat();
+  }
+
+  function renderImgs() {
+    const box = $('#eImgs'); box.textContent = '';
+    const missing = [];
+    cur.note.images.forEach((ref, i) => {
+      const w = document.createElement('div'); w.className = 'eimg';
+      const im = document.createElement('img'); im.alt = '';
+      const t = thumbOf(ref), src = imgSrc(t);
+      if (src) im.src = src; else missing.push(t);
+      im.onclick = () => openLightbox(ref);
+      const x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', '사진 삭제');
+      x.onclick = () => { const [gone] = cur.note.images.splice(i, 1); renderImgs(); commit(); store.removeImages([gone]); };
+      w.append(im, x); box.appendChild(w);
+    });
+    if (missing.length) ensureUrls(missing).then((ok) => { if (ok && cur) renderImgs(); });
+  }
+  async function openLightbox(ref) {
+    const img = $('#lbImg'); img.removeAttribute('src'); $('#lightbox').classList.add('open');
+    if (!imgSrc(ref)) await ensureUrls([ref]);
+    const u = imgSrc(ref); if (u) img.src = u;
+  }
+  $('#lightbox').onclick = () => $('#lightbox').classList.remove('open');
+
+  function openEditor(note, opts = {}) {
+    const isNew = !note;
+    const n = note ? JSON.parse(JSON.stringify(note)) : {
+      id: uid(), category: state.filter !== '전체' && isOpen(state.filter) ? state.filter : (state.categories.find(isOpen) || ''),
+      title: '', body: '', images: [], date: state.date || today(), updatedAt: Date.now(),
+    };
+    cur = { note: n, isNew, deleteArmed: false };
+    n.kind = n.kind || 'text'; n.items = n.items || [];
+    if (isNew) { n.kind = defaultKind(n.category); if (n.kind === 'checklist') n.items = [blankItem()]; }
+    fillCatSelect(n.category);
+    $('#eTitle').value = n.title; $('#eBody').value = n.body; $('#eDate').value = n.date;
+    $('#eDel').textContent = '삭제'; $('#eDel').style.display = isNew ? 'none' : '';
+    renderImgs(); renderKind();
+    $('#editor').classList.add('open');
+    if (isNew) setTimeout(() => {
+      if (opts.focusBody) (n.kind === 'checklist' ? $('#eList input[type=text]') : $('#eBody')).focus(); else $('#eTitle').focus();
+    }, 280);
+  }
+
+  async function commit() {
+    if (!cur) return;
+    const n = cur.note;
+    n.title = $('#eTitle').value; n.body = n.kind === 'checklist' ? '' : $('#eBody').value;
+    n.date = $('#eDate').value || today(); n.category = $('#eCat').value;
+    if (cur.isNew && isEmpty(n)) return;
+    n.updatedAt = Date.now();
+    const saved = JSON.parse(JSON.stringify(n));
+    if (saved.kind === 'checklist') saved.items = saved.items.filter((i) => i.text.trim());
+    const i = state.notes.findIndex((x) => x.id === n.id);
+    if (i >= 0) state.notes[i] = saved; else { state.notes.push(saved); cur.isNew = false; $('#eDel').style.display = ''; }
+    await safe(store.saveNote(saved, state));
+  }
+  const autosave = debounce(commit, 600);
+
+  async function closeEditor() {
+    await commit();
+    $('#editor').classList.remove('open');
+    document.activeElement && document.activeElement.blur();
+    cur = null; renderList();
+  }
+
+  ['#eTitle', '#eBody', '#eDate', '#eCat'].forEach((s) => { $(s).addEventListener('input', autosave); $(s).addEventListener('change', autosave); });
+  $('#eKind').onclick = () => {
+    const n = cur.note;
+    if (n.kind === 'text') {
+      const lines = $('#eBody').value.split('\n').map((l) => l.trim()).filter(Boolean);
+      n.items = lines.length ? lines.map((l) => ({ id: uid(), text: l.replace(/^[☐☑]\s*/, ''), done: l.startsWith('☑') })) : [blankItem()];
+      n.kind = 'checklist';
+    } else {
+      $('#eBody').value = n.items.filter((i) => i.text.trim()).map((i) => (i.done ? '☑ ' : '☐ ') + i.text).join('\n');
+      n.kind = 'text';
+    }
+    renderKind(); commit();
+  };
+  $('#eCat').addEventListener('change', tintCat);
+  $('#eCat').addEventListener('change', () => {
+    if (!cur || !cur.isNew) return;
+    const n = cur.note; n.category = $('#eCat').value; n.title = $('#eTitle').value; n.body = $('#eBody').value;
+    if (isEmpty(n)) { n.kind = defaultKind(n.category); if (n.kind === 'checklist' && !n.items.length) n.items = [blankItem()]; renderKind(); }
+  });
+  $('#eBack').onclick = closeEditor; $('#eDone').onclick = closeEditor;
+  $('#eDel').onclick = async () => {
+    if (!cur || cur.isNew) return;
+    if (!cur.deleteArmed) {
+      cur.deleteArmed = true; $('#eDel').textContent = '한 번 더 누르면 삭제';
+      setTimeout(() => { if (cur) { cur.deleteArmed = false; $('#eDel').textContent = '삭제'; } }, 3000); return;
+    }
+    const id = cur.note.id, imgs = cur.note.images.slice();
+    state.notes = state.notes.filter((x) => x.id !== id);
+    await safe(store.deleteNote(id, state, imgs));
+    $('#editor').classList.remove('open'); cur = null; renderList(); toast('메모를 삭제했어요');
+  };
+
+  $('#eAddImg').onclick = () => $('#file').click();
+  $('#file').onchange = async (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    const c = cur; if (!files.length || !c) return;
+    toast('사진 올리는 중…');
+    let failed = 0;
+    for (const f of files) {
+      try { c.note.images.push(await store.uploadImage(f, c.note.id)); if (cur === c) renderImgs(); } catch (err) { console.error(err); failed++; }
+    }
+    toast(failed ? `사진 ${failed}장을 올리지 못했어요` : '사진을 추가했어요');
+    if (cur === c) commit();
+  };
+
+  /* ───────── 카테고리 관리 ───────── */
+  function renderCatRows() {
+    const box = $('#catRows'); box.textContent = '';
+    state.categories.forEach((c, idx) => {
+      const row = document.createElement('div'); row.className = 'crow';
+      const closed = !isOpen(c);
+      const inp = document.createElement('input'); inp.value = (isLocked(c) ? (closed ? '🔒 ' : '🔓 ') : '') + c; inp.maxLength = 22; inp.disabled = closed; if (isLocked(c)) inp.readOnly = true;
+      const rename = async () => {
+        const v = inp.value.trim();
+        if (!v || v === c) { inp.value = c; return; }
+        if (v === '전체' || state.categories.includes(v)) { toast('이미 있는 이름이에요'); inp.value = c; return; }
+        state.categories[idx] = v; state.catColors[v] = state.catColors[c]; delete state.catColors[c];
+        if (state.locks[c]) { state.locks[v] = state.locks[c]; delete state.locks[c]; if (state.unlocked.delete(c)) state.unlocked.add(v); }
+        const changed = state.notes.filter((n) => n.category === c);
+        changed.forEach((n) => { n.category = v; });
+        if (state.filter === c) state.filter = v;
+        await safe(store.saveCategories(state.categories, state));
+        for (const n of changed) await safe(store.saveNote(n, state));
+        renderCatRows(); renderChips(); renderList();
+      };
+      inp.onchange = rename;
+      inp.onkeydown = (e) => { if (e.key === 'Enter') inp.blur(); };
+      const del = document.createElement('button'); del.className = 'pill danger'; del.textContent = '삭제';
+      let armed = false;
+      del.onclick = async () => {
+        if (!armed) { armed = true; del.textContent = '확인'; setTimeout(() => { armed = false; del.textContent = '삭제'; }, 3000); return; }
+        state.categories.splice(idx, 1); delete state.catColors[c]; delete state.locks[c]; state.unlocked.delete(c);
+        const changed = state.notes.filter((n) => n.category === c);
+        changed.forEach((n) => { n.category = ''; });
+        if (state.filter === c) state.filter = '전체';
+        await safe(store.saveCategories(state.categories, state));
+        for (const n of changed) await safe(store.saveNote(n, state));
+        renderCatRows(); renderChips(); renderList();
+      };
+      del.disabled = closed; if (closed) del.style.opacity = '.45';
+      row.style.marginBottom = '8px'; row.append(inp, del); box.appendChild(row);
+      const sw = document.createElement('div'); sw.className = 'swatches';
+      PALETTE.forEach((pl, k) => {
+        const sb = document.createElement('button'); sb.className = 'sw' + (state.catColors[c] === k ? ' on' : '');
+        sb.style.background = pl.bg; sb.style.borderColor = pl.fg; sb.setAttribute('aria-label', c + ' 색상 ' + (k + 1));
+        sb.disabled = closed;
+        sb.onclick = async () => { state.catColors[c] = k; await safe(store.saveCategories(state.categories, state)); renderCatRows(); renderChips(); renderList(); };
+        sw.appendChild(sb);
+      });
+      box.appendChild(sw);
+      box.appendChild(lockControls(c));
+    });
+  }
+  function lockControls(c) {
+    const r = document.createElement('div'); r.className = 'lockrow';
+    const pill = (txt, fn, cls) => { const b = document.createElement('button'); b.className = 'pill' + (cls ? ' ' + cls : ''); b.textContent = txt; b.onclick = fn; r.appendChild(b); return b; };
+    const refresh = () => { renderCatRows(); renderChips(); renderList(); };
+    if (!isLocked(c)) {
+      pill('🔒 잠금 설정', async () => {
+        const v = await askPw({ title: `🔒 ${c} 잠금`, desc: '이 카테고리를 열 때 쓸 비밀번호를 정하세요. (4자 이상)\n⚠ 잊어버리면 복구할 수 없어요.', confirm: true, okText: '잠그기' });
+        if (v === null) return;
+        try { state.locks[c] = await makeLock(v); } catch (e) { toast(e.message); return; }
+        state.unlocked.delete(c);
+        if (state.filter === c) state.filter = '전체';
+        await saveLocks(); refresh(); toast('잠금을 설정했어요');
+      });
+      return r;
+    }
+    if (!isOpen(c)) {
+      const st = document.createElement('span'); st.className = 'lstate'; st.textContent = '잠겨 있음'; r.appendChild(st);
+      pill('🔓 열기', async () => { if (await unlockCat(c)) refresh(); }, 'primary');
+      return r;
+    }
+    const st = document.createElement('span'); st.className = 'lstate'; st.textContent = '열려 있음'; r.appendChild(st);
+    pill('지금 잠그기', () => { state.unlocked.delete(c); if (state.filter === c) state.filter = '전체'; refresh(); toast('잠갔어요'); });
+    pill('비밀번호 변경', async () => {
+      const cur0 = await askPw({ title: '비밀번호 변경', desc: '현재 비밀번호를 입력하세요.', verify: (pw) => checkPw(c, pw) });
+      if (cur0 === null) return;
+      const v = await askPw({ title: '새 비밀번호', desc: '새 비밀번호를 정하세요. (4자 이상)', confirm: true, okText: '변경' });
+      if (v === null) return;
+      try { state.locks[c] = await makeLock(v); } catch (e) { toast(e.message); return; }
+      await saveLocks(); toast('비밀번호를 바꿨어요');
+    });
+    pill('잠금 삭제', async () => {
+      const v = await askPw({ title: '잠금 삭제', desc: '현재 비밀번호를 입력하면 잠금이 완전히 사라져요.', okText: '삭제', verify: (pw) => checkPw(c, pw) });
+      if (v === null) return;
+      delete state.locks[c]; state.unlocked.delete(c);
+      await saveLocks(); refresh(); toast('잠금을 삭제했어요');
+    }, 'danger');
+    return r;
+  }
+  $('#manageBtn').onclick = () => { renderCatRows(); renderAccount(); $('#catModal').classList.add('open'); };
+  $('#cBack').onclick = () => $('#catModal').classList.remove('open');
+  async function addCat() {
+    const v = $('#newCat').value.trim();
+    if (!v) return;
+    if (v === '전체' || state.categories.includes(v)) { toast('이미 있는 이름이에요'); return; }
+    state.categories.push(v); ensureColors(); $('#newCat').value = '';
+    await safe(store.saveCategories(state.categories, state));
+    renderCatRows(); renderChips();
+  }
+  $('#addCat').onclick = addCat;
+  $('#newCat').onkeydown = (e) => { if (e.key === 'Enter') addCat(); };
+
+  /* ───────── 계정 · 내보내기/가져오기 ───────── */
+  const amsg = (t, cls) => { const m = $('#acctMsg'); m.textContent = t; m.className = 'hint' + (cls ? ' ' + cls : ''); };
+  function renderAccount() {
+    $('#modeLabel').textContent = store.mode;
+    if (MODE === 'supabase') { $('#acctInfo').textContent = `로그인: ${SupabaseStore.email || ''}\n프로젝트: ${CFG.SUPABASE_URL}`; $('#btnLogout').hidden = false; }
+    else { $('#acctInfo').textContent = '테스트 모드: 메모가 이 브라우저에만 저장됩니다.\nweb/config.js 에 Supabase 정보를 넣으면 클라우드에 저장됩니다.'; $('#btnLogout').hidden = true; }
+    amsg('');
+  }
+  $('#btnLogout').onclick = async () => { try { await sb.auth.signOut(); } catch (e) { /* */ } location.reload(); };
+
+  async function dataUrlOf(ref) {
+    if (isInline(ref)) return ref;
+    const { data, error } = await sb.storage.from(BUCKET).download(ref);
+    if (error || !data) throw error || new Error('download failed');
+    return blobToDataURL(data);
+  }
+  $('#btnExport').onclick = async () => {
+    amsg('내보내는 중… (사진이 많으면 시간이 걸려요)');
+    try {
+      const notes = [];
+      for (const n of state.notes) {
+        const imgs = [];
+        for (const r of (n.images || [])) { try { imgs.push(await dataUrlOf(r)); } catch (e) { /* 못 받은 사진은 건너뜀 */ } }
+        notes.push({ ...n, images: imgs });
+      }
+      const json = JSON.stringify({ app: 'EasyNote', version: 2, exportedAt: new Date().toISOString(), categories: state.categories, catColors: state.catColors, catLocks: state.locks, notes });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `easynote-backup-${today()}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      amsg(`내보내기 완료 (메모 ${notes.length}개, 사진 포함)`, 'ok');
+    } catch (e) { amsg('내보내기 실패: ' + (e.message || e), 'err'); }
+  };
+  $('#btnImport').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    amsg('가져오는 중…');
+    try {
+      const d = JSON.parse(await readText(f));
+      if (!d || !Array.isArray(d.notes)) throw new Error('EasyNote 백업 파일이 아니에요');
+      let ok = 0;
+      for (const raw of d.notes) {
+        const n = { kind: 'text', items: [], ...raw };
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.id || '')) n.id = uid();
+        const imgs = [];
+        for (const r of (raw.images || [])) {
+          if (isInline(r)) { try { imgs.push(await store.uploadImage(await (await fetch(r)).blob(), n.id)); } catch (e2) { /* 건너뜀 */ } }
+          else imgs.push(r);
+        }
+        n.images = imgs; n.updatedAt = Date.now();
+        const i = state.notes.findIndex((x) => x.id === n.id);
+        if (i >= 0) state.notes[i] = n; else state.notes.push(n);
+        await store.saveNote(n, state); ok++;
+      }
+      (d.categories || []).forEach((c) => { if (!state.categories.includes(c)) state.categories.push(c); });
+      Object.entries(d.catColors || {}).forEach(([k, v]) => { if (state.catColors[k] === undefined) state.catColors[k] = v; });
+      Object.entries(d.catLocks || {}).forEach(([k, v]) => { if (!state.locks[k] && state.categories.includes(k) && v && v.s && v.h) state.locks[k] = v; });
+      ensureColors(); await store.saveCategories(state.categories, state);
+      renderChips(); renderList(); renderCatRows(); amsg(`가져오기 완료 (메모 ${ok}개)`, 'ok');
+    } catch (err) { amsg('가져오기 실패: ' + (err.message || err), 'err'); }
+  };
+
+  /* ───────── 로그인 ───────── */
+  function showLogin(message) {
+    document.body.classList.add('locked'); $('#login').hidden = false;
+    $('#loginErr').textContent = message || '';
+    setTimeout(() => { try { $('#loginEmail').focus(); } catch (e) { /* */ } }, 50);
+  }
+  function hideLogin() { document.body.classList.remove('locked'); $('#login').hidden = true; }
+  function loginErrorText(e) {
+    const m = (e && e.message) || '';
+    if (/invalid login/i.test(m)) return '이메일 또는 비밀번호가 맞지 않아요.';
+    if (/not confirmed/i.test(m)) return '이메일 인증이 안 된 계정이에요.\nSupabase 에서 사용자를 만들 때 "Auto Confirm User" 를 체크했는지 확인하세요.';
+    if (/fetch|network|load failed/i.test(m)) return '서버에 연결할 수 없어요.\n인터넷 연결을 확인하고, 무료 프로젝트가 일시정지(Paused)되지 않았는지 Supabase 대시보드에서 확인하세요.';
+    return '로그인하지 못했어요: ' + m;
+  }
+  $('#loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('#loginEmail').value.trim(), password = $('#loginPw').value;
+    if (!email || !password) { $('#loginErr').textContent = '이메일과 비밀번호를 입력하세요.'; return; }
+    $('#loginBtn').disabled = true; $('#loginErr').textContent = '';
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      $('#loginPw').value = '';
+      await startApp(data.user);
+    } catch (err) { $('#loginErr').textContent = loginErrorText(err); }
+    finally { $('#loginBtn').disabled = false; }
+  };
+
+  /* ───────── 기타 이벤트 ───────── */
+  $('#fab').onclick = () => openEditor(null);
+  $('#quick').onclick = () => openEditor(null, { focusBody: true });
+  $('#searchBtn').onclick = () => {
+    const r = $('#searchRow'); r.hidden = !r.hidden;
+    if (!r.hidden) $('#q').focus(); else { state.q = ''; $('#q').value = ''; renderList(); }
+  };
+  $('#q').oninput = (e) => { state.q = e.target.value; renderList(); };
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if ($('#lightbox').classList.contains('open')) $('#lightbox').classList.remove('open');
+    else if ($('#catModal').classList.contains('open')) $('#catModal').classList.remove('open');
+    else if ($('#editor').classList.contains('open')) closeEditor();
+  });
+
+  /* ───────── 시작 ───────── */
+  let started = false, lastRefresh = 0;
+  function applyData(data) {
+    state.notes = data.notes.map((n) => ({ kind: 'text', items: [], images: [], ...n }));
+    if (Array.isArray(data.categories)) state.categories = data.categories;
+    if (data.catColors) state.catColors = data.catColors;
+    state.locks = (data.catLocks && typeof data.catLocks === 'object') ? data.catLocks : {};
+    [...state.unlocked].forEach((c) => { if (!state.locks[c]) state.unlocked.delete(c); });
+    if (isLocked(state.filter) && !isOpen(state.filter)) state.filter = '전체';
+  }
+  async function startApp(user) {
+    SupabaseStore.userId = user ? user.id : null; SupabaseStore.email = user ? (user.email || '') : '';
+    hideLogin();
+    let data = null, failed = false;
+    try { data = await store.load(); } catch (e) { failed = true; console.error(e); persistFail(e); toast('데이터를 불러오지 못했어요. 인터넷 연결과 프로젝트 상태를 확인하세요'); }
+    if (data && Array.isArray(data.notes)) applyData(data);
+    else if (!failed && MODE === 'local') { state.notes = seed(); ensureColors(); await safe(store.saveCategories(state.categories, state)); }
+    ensureColors();
+    if (MODE === 'supabase' && data && !data.hasSettings) await safe(store.saveCategories(state.categories, state));
+    started = true; lastRefresh = Date.now();
+    renderChips(); renderList();
+  }
+  // 다른 기기에서 고친 내용을 앱으로 돌아왔을 때 자동 반영
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || MODE !== 'supabase' || !started || cur) return;
+    if (Date.now() - lastRefresh < 15000) return;
+    lastRefresh = Date.now();
+    try {
+      const d = await store.load();
+      if (!cur && d && Array.isArray(d.notes)) { applyData(d); ensureColors(); renderChips(); renderList(); }
+    } catch (e) { /* 조용히 무시 */ }
+  });
+
+  (async () => {
+    if (LIB_MISSING) { showLogin('Supabase 라이브러리를 불러오지 못했어요.\n인터넷 연결을 확인하고 새로고침하세요.'); $('#loginBtn').disabled = true; return; }
+    if (MODE === 'local') { $('#modeBanner').hidden = false; await startApp(null); return; }
+    sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') setTimeout(() => { started = false; showLogin(); }, 0); });
+    let session = null;
+    try { const r = await sb.auth.getSession(); session = r.data && r.data.session; } catch (e) { /* */ }
+    if (!session) { showLogin(); return; }
+    await startApp(session.user);
+  })();
+})();
+</script>
+</body>
+</html>
