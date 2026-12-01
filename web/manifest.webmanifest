@@ -1,0 +1,14 @@
+{
+  "name": "EasyNote",
+  "short_name": "EasyNote",
+  "description": "카테고리·달력·체크리스트·사진 메모",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFCF6",
+  "theme_color": "#4F6FF0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
