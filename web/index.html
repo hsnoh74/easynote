@@ -105,6 +105,15 @@
   .cbox{flex:none;width:16px;height:16px;border-radius:5px;border:2px solid rgba(26,26,26,.55);margin-top:1px;display:grid;place-items:center;font-size:11px;line-height:1;color:#fff;font-weight:700}
   .citem.done .cbox{background:rgba(26,26,26,.6);border-color:transparent}
   .citem.done .ctxt{text-decoration:line-through;opacity:.5}
+  .ctxwrap{display:flex;flex-direction:column;min-width:0}
+  .cdone{font-size:12px;line-height:1.3;color:rgba(26,26,26,.58);word-break:break-word}
+  .eitem{display:flex;flex-direction:column}
+  .edone{display:flex;gap:8px;align-items:center;margin:0 0 8px 34px}
+  .edone[hidden]{display:none}
+  .edone input{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--chip);padding:0 10px;font:inherit;font-size:14px;color:inherit;outline:none}
+  .edone input:focus{border-color:var(--accent)}
+  .edone input[type=date]{width:148px;flex:none}
+  .edone input.dn{flex:1;min-width:0}
   .cmore{font-size:12px;color:rgba(26,26,26,.5);padding-left:25px}
 
   /* sheets */
@@ -598,7 +607,7 @@
       .filter((n) => !hiddenNote(n))
       .filter((n) => state.filter === '전체' || n.category === state.filter)
       .filter((n) => !state.date || n.date === state.date)
-      .filter((n) => !q || (n.title + '\n' + n.body + '\n' + (n.items || []).map((i) => i.text).join('\n')).toLowerCase().includes(q))
+      .filter((n) => !q || (n.title + '\n' + n.body + '\n' + (n.items || []).map((i) => i.text + ' ' + (i.note || '')).join('\n')).toLowerCase().includes(q))
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0));
   }
 
@@ -630,9 +639,11 @@
         n.items.slice(0, 4).forEach((it) => {
           const r = document.createElement('div'); r.className = 'citem' + (it.done ? ' done' : '');
           const box = document.createElement('span'); box.className = 'cbox'; box.textContent = it.done ? '✓' : '';
-          const tx = document.createElement('span'); tx.className = 'ctxt'; tx.textContent = it.text;
+          const tx = document.createElement('span'); tx.className = 'ctxwrap';
+          const t1 = document.createElement('span'); t1.className = 'ctxt'; t1.textContent = it.text; tx.appendChild(t1);
+          const dn = fmtDone(it); if (dn) { const t2 = document.createElement('span'); t2.className = 'cdone'; t2.textContent = '✓ ' + dn; tx.appendChild(t2); }
           r.append(box, tx);
-          r.onclick = async (e) => { e.stopPropagation(); it.done = !it.done; n.updatedAt = Date.now(); await safe(store.saveNote(n, state)); renderList(); };
+          r.onclick = async (e) => { e.stopPropagation(); setDone(it, !it.done); n.updatedAt = Date.now(); await safe(store.saveNote(n, state)); renderList(); };
           ul.appendChild(r);
         });
         t.appendChild(ul);
@@ -694,6 +705,13 @@
   let cur = null; // { note, isNew }
   const defaultKind = (cat) => (cat === '작업' ? 'checklist' : 'text');
   const blankItem = () => ({ id: uid(), text: '', done: false });
+  // 완료 표시: 날짜 + 완료 내용 (예: "12/02 · 거래처 전화 완료")
+  const fmtDone = (it) => {
+    if (!it.done) return '';
+    const dd = it.doneDate ? (it.doneDate.slice(0, 4) === today().slice(0, 4) ? it.doneDate.slice(5).replace('-', '/') : it.doneDate) : '';
+    return [dd, (it.note || '').trim()].filter(Boolean).join(' · ');
+  };
+  const setDone = (it, on) => { it.done = on; if (on) { if (!it.doneDate) it.doneDate = today(); } else delete it.doneDate; };
   const isEmpty = (n) => !n.title.trim() && !n.body.trim() && !(n.images && n.images.length) && !(n.kind === 'checklist' && n.items.some((i) => i.text.trim()));
 
   function renderKind() {
@@ -706,9 +724,20 @@
     const box = $('#eList'); box.textContent = '';
     const items = cur.note.items;
     items.forEach((it, i) => {
+      const wrap = document.createElement('div'); wrap.className = 'eitem';
       const row = document.createElement('div'); row.className = 'erow' + (it.done ? ' done' : '');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.done; cb.setAttribute('aria-label', '완료');
-      cb.onchange = () => { it.done = cb.checked; row.classList.toggle('done', it.done); autosave(); };
+      const dp = document.createElement('div'); dp.className = 'edone'; dp.hidden = !it.done;
+      const dd = document.createElement('input'); dd.type = 'date'; dd.value = it.doneDate || ''; dd.setAttribute('aria-label', '완료일');
+      dd.onchange = () => { it.doneDate = dd.value || today(); if (!dd.value) dd.value = it.doneDate; autosave(); };
+      const dn = document.createElement('input'); dn.type = 'text'; dn.className = 'dn'; dn.value = it.note || ''; dn.placeholder = '완료 내용 (선택)'; dn.maxLength = 200; dn.autocomplete = 'off';
+      dn.oninput = () => { it.note = dn.value; autosave(); };
+      dp.append(dd, dn);
+      cb.onchange = () => {
+        setDone(it, cb.checked); row.classList.toggle('done', it.done); dp.hidden = !it.done; dd.value = it.doneDate || '';
+        if (it.done) setTimeout(() => dn.focus(), 30);
+        autosave();
+      };
       const tx = document.createElement('input'); tx.type = 'text'; tx.value = it.text; tx.placeholder = '할 일'; tx.autocomplete = 'off';
       tx.oninput = () => { it.text = tx.value; autosave(); };
       tx.onkeydown = (e) => {
@@ -717,7 +746,7 @@
       };
       const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', '항목 삭제');
       x.onclick = () => { items.splice(i, 1); if (!items.length) items.push(blankItem()); renderItems(); autosave(); };
-      row.append(cb, tx, x); box.appendChild(row);
+      row.append(cb, tx, x); wrap.append(row, dp); box.appendChild(wrap);
     });
     const add = document.createElement('button'); add.className = 'addrow'; add.textContent = '+ 항목 추가';
     add.onclick = () => { items.push(blankItem()); renderItems(items.length - 1); };
@@ -970,7 +999,7 @@
       h += `<h1>${esc(c || '미분류')} (${list.length})</h1>`;
       list.forEach((n) => {
         h += `<h2>${esc(n.title || '(제목 없음)')}</h2><p class="d">${esc(n.date)}</p>`;
-        if (n.kind === 'checklist' && n.items && n.items.length) h += '<p>' + n.items.map((i) => (i.done ? '☑ ' : '☐ ') + esc(i.text)).join('<br>') + '</p>';
+        if (n.kind === 'checklist' && n.items && n.items.length) h += '<p>' + n.items.map((i) => (i.done ? '☑ ' : '☐ ') + esc(i.text) + (i.done && fmtDone(i) ? ` <span class="d">— 완료 ${esc(fmtDone(i))}</span>` : '')).join('<br>') + '</p>';
         if (n.body) h += `<p>${esc(n.body)}</p>`;
         if (n.images && n.images.length) h += `<p class="d">[사진 ${n.images.length}장 — 사진은 JSON 백업에 들어 있어요]</p>`;
       });
