@@ -40,6 +40,14 @@
   .chips{display:flex;align-items:center;gap:8px;margin-top:6px}
   .chiplist{display:flex;gap:10px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none;padding:2px 0}
   .chiplist::-webkit-scrollbar{display:none}
+  .chiplist{cursor:grab}
+  .chiplist.dragging{cursor:grabbing;user-select:none}
+  /* 마우스가 있는 PC 에서는 가는 스크롤바를 보여 줍니다 */
+  @media (hover:hover) and (pointer:fine){
+    .chiplist{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.25) transparent;padding-bottom:8px}
+    .chiplist::-webkit-scrollbar{display:block;height:6px}
+    .chiplist::-webkit-scrollbar-thumb{background:rgba(0,0,0,.22);border-radius:3px}
+  }
   .chip{flex:none;height:40px;padding:0 20px;border-radius:20px;background:var(--chip);color:var(--chip-text);font-size:17px;font-weight:500;white-space:nowrap}
   .chip.on{background:var(--accent);color:var(--accent-text);font-weight:700}
   .chip .cd{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cc);margin-right:7px}
@@ -583,7 +591,7 @@
 
   /* ───────── 목록 렌더 ───────── */
   function renderChips() {
-    const box = $('#chipList'); box.textContent = '';
+    const box = $('#chipList'); const keepLeft = box.scrollLeft; box.textContent = '';
     ['전체', ...state.categories].forEach((c) => {
       const b = document.createElement('button');
       b.className = 'chip' + (c === state.filter ? ' on' : '');
@@ -599,6 +607,8 @@
       };
       box.appendChild(b);
     });
+    box.scrollLeft = keepLeft;
+    const on = box.querySelector('.chip.on'); if (on) { const l = on.offsetLeft - 8, r = on.offsetLeft + on.offsetWidth + 8; if (l < box.scrollLeft) box.scrollLeft = l; else if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth; }
   }
 
   function visibleNotes() {
@@ -957,6 +967,25 @@
     }, 'danger');
     return r;
   }
+  // PC: 마우스 휠 → 가로 스크롤, 마우스로 끌어서 스크롤
+  (function () {
+    const box = $('#chipList'); let down = false, moved = false, sx = 0, sl = 0;
+    box.addEventListener('wheel', (e) => {
+      if (box.scrollWidth <= box.clientWidth) return;
+      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!dx) return;
+      e.preventDefault(); box.scrollLeft += dx;
+    }, { passive: false });
+    box.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button !== 0) return; down = true; moved = false; sx = e.clientX; sl = box.scrollLeft; });
+    window.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dx = e.clientX - sx;
+      if (!moved && Math.abs(dx) > 5) { moved = true; box.classList.add('dragging'); }
+      if (moved) box.scrollLeft = sl - dx;
+    });
+    window.addEventListener('pointerup', () => { if (!down) return; down = false; box.classList.remove('dragging'); });
+    box.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  })();
   $('#manageBtn').onclick = () => { renderCatRows(); renderAccount(); $('#catModal').classList.add('open'); };
   $('#cBack').onclick = () => $('#catModal').classList.remove('open');
   async function addCat() {
