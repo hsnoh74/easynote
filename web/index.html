@@ -133,10 +133,23 @@
   .pill{height:38px;padding:0 16px;border-radius:19px;background:var(--chip);color:var(--chip-text);font-weight:500}
   .pill.danger{color:var(--danger)}
   .pill.primary{background:var(--accent);color:#fff;font-weight:700}
-  .ebody{flex:1;overflow-y:auto;padding:4px 20px 120px;display:flex;flex-direction:column;gap:6px}
+  .ebody{flex:1;overflow-y:auto;padding:4px 20px 170px;display:flex;flex-direction:column;gap:6px}
   #eTitle{border:0;outline:none;background:transparent;font:inherit;font-size:24px;font-weight:700;color:inherit;padding:8px 0;width:100%}
   #eDate{align-self:flex-start;border:0;background:transparent;color:var(--sub);font:inherit;font-size:14px;padding:0 0 6px;outline:none}
-  #eBody{border:0;outline:none;background:transparent;font:inherit;font-size:17px;line-height:1.65;color:inherit;resize:none;min-height:38vh;width:100%}
+  #eBody{border:0;outline:none;background:transparent;font:inherit;font-size:17px;line-height:1.65;color:inherit;min-height:38vh;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+  #eBody:empty:before{content:attr(data-ph);color:var(--sub);pointer-events:none}
+  #eBody b{font-weight:700}
+  #fmtbar{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  #fmtbar[hidden]{display:none}
+  #fmtbar .fb{min-width:36px;height:34px;padding:0 10px;border-radius:10px;background:var(--chip);color:var(--chip-text);font-size:14px;font-weight:500;line-height:1}
+  #fmtbar .fb.on{background:var(--accent);color:#fff}
+  #fmtbar .fb.bold{font-weight:900;font-size:16px}
+  #fmtbar .sep{width:1px;height:22px;background:var(--line)}
+  #fmtbar .sw{width:26px;height:26px;border-radius:50%;border:2px solid rgba(0,0,0,.12);padding:0;flex:none}
+  #fmtbar .sw.def{background:conic-gradient(#1A1A1A 0 50%,#fff 0 100%)}
+  .cbody b{font-weight:700}
+  .cbody span{font-size:inherit!important}
+  .cbody div{display:block}
   #eList{display:flex;flex-direction:column;gap:2px;min-height:30vh}
   #eList[hidden]{display:none}
   .erow{display:flex;align-items:center;gap:12px}
@@ -151,7 +164,7 @@
   .eimg{position:relative;width:104px;height:104px}
   .eimg img{width:100%;height:100%;object-fit:cover;border-radius:12px}
   .eimg button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#222;color:#fff;font-size:14px;line-height:24px}
-  .etools{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--sheet);border-top:1px solid var(--line);display:flex;gap:10px}
+  .etools{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--sheet);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px}
 
   #catModal{align-items:stretch}
   .crow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
@@ -249,11 +262,21 @@
   <div class="ebody">
     <input id="eTitle" placeholder="제목" autocomplete="off">
     <input id="eDate" type="date" aria-label="날짜">
-    <textarea id="eBody" placeholder="내용을 입력하세요"></textarea>
+    <div id="eBody" contenteditable="true" role="textbox" aria-multiline="true" data-ph="내용을 입력하세요" spellcheck="false"></div>
     <div id="eList" hidden></div>
     <div id="eImgs"></div>
   </div>
   <div class="etools">
+    <div id="fmtbar" aria-label="글자 서식">
+    <button type="button" class="fb bold" id="fBold" aria-label="굵게">B</button>
+    <span class="sep"></span>
+    <button type="button" class="fb" data-px="14">작게</button>
+    <button type="button" class="fb" data-px="17">보통</button>
+    <button type="button" class="fb" data-px="22">크게</button>
+    <button type="button" class="fb" data-px="28">특대</button>
+    <span class="sep"></span>
+    <span id="fColors" style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"></span>
+    </div>
     <button class="pill" id="eAddImg">📷 사진 추가</button>
     <button class="pill" id="eKind">☑ 체크리스트로 전환</button>
     <input type="file" id="file" accept="image/*" multiple hidden>
@@ -617,7 +640,7 @@
       .filter((n) => !hiddenNote(n))
       .filter((n) => state.filter === '전체' || n.category === state.filter)
       .filter((n) => !state.date || n.date === state.date)
-      .filter((n) => !q || (n.title + '\n' + n.body + '\n' + (n.items || []).map((i) => i.text + ' ' + (i.note || '')).join('\n')).toLowerCase().includes(q))
+      .filter((n) => !q || (n.title + '\n' + bodyText(n.body) + '\n' + (n.items || []).map((i) => i.text + ' ' + (i.note || '')).join('\n')).toLowerCase().includes(q))
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0));
   }
 
@@ -642,7 +665,7 @@
       b.onkeydown = (e) => { if (e.key === 'Enter' && e.target === b) openEditor(n); };
       const t = document.createElement('div'); t.className = 'ctext';
       if (n.title) { const h = document.createElement('div'); h.className = 'ctitle'; h.textContent = n.title; t.appendChild(h); }
-      if (n.body) { const p = document.createElement('div'); p.className = 'cbody'; p.textContent = n.body; t.appendChild(p); }
+      if (bodyText(n.body).trim()) { const p = document.createElement('div'); p.className = 'cbody'; if (isRich(n.body)) p.innerHTML = cleanHtml(n.body.slice(RT.length)).innerHTML; else p.textContent = n.body; t.appendChild(p); }
       const isCL = n.kind === 'checklist' && n.items && n.items.length;
       if (isCL) {
         const ul = document.createElement('div'); ul.className = 'citems';
@@ -722,11 +745,111 @@
     return [dd, (it.note || '').trim()].filter(Boolean).join(' · ');
   };
   const setDone = (it, on) => { it.done = on; if (on) { if (!it.doneDate) it.doneDate = today(); } else delete it.doneDate; };
-  const isEmpty = (n) => !n.title.trim() && !n.body.trim() && !(n.images && n.images.length) && !(n.kind === 'checklist' && n.items.some((i) => i.text.trim()));
+  /* ───────── 글자 서식(굵게·크기·색) ─────────
+     본문은 평소처럼 글자로 저장하고, 서식이 있는 메모만 앞에 <!--rt--> 표시를 붙여 안전하게 걸러 낸 HTML 로 저장합니다.
+     (DB 구조 변경 없음 / 서식 없는 옛 메모는 그대로) */
+  const RT = '<!--rt-->';
+  const BASE_PX = 17, SIZE_OK = (n) => n >= 10 && n <= 48 && n !== BASE_PX;
+  const isRich = (b) => typeof b === 'string' && b.startsWith(RT);
+  const escHtml = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function cleanColor(c) {
+    c = (c || '').trim().toLowerCase(); let m;
+    if ((m = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/))) c = '#' + [m[1], m[2], m[3]].map((x) => Math.min(255, +x).toString(16).padStart(2, '0')).join('');
+    if (/^#[0-9a-f]{3}$/.test(c)) c = '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
+    if (!/^#[0-9a-f]{6}$/.test(c)) return '';
+    return c === '#1a1a1a' ? '' : c;           // 기본 글자색은 "색 없음"으로 취급
+  }
+  function sanitizeInto(src, dst) {
+    src.childNodes.forEach((nd) => {
+      if (nd.nodeType === 3) { dst.appendChild(document.createTextNode(nd.nodeValue)); return; }
+      if (nd.nodeType !== 1) return;
+      const tag = nd.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IFRAME' || tag === 'OBJECT') return;
+      if (tag === 'BR') { dst.appendChild(document.createElement('br')); return; }
+      if (tag === 'DIV' || tag === 'P' || tag === 'LI' || /^H[1-6]$/.test(tag)) { const d = document.createElement('div'); sanitizeInto(nd, d); dst.appendChild(d); return; }
+      if (tag === 'SPAN' || tag === 'FONT' || tag === 'B' || tag === 'STRONG') {
+        const color = cleanColor(tag === 'FONT' ? (nd.getAttribute('color') || nd.style.color) : nd.style.color);
+        const px = parseInt(nd.style.fontSize, 10), bold = tag === 'B' || tag === 'STRONG' || /^(bold|[6-9]00)$/.test(nd.style.fontWeight || '');
+        let host = dst;
+        if (color || (px && /px$/.test(nd.style.fontSize) && SIZE_OK(px))) {
+          const sp = document.createElement('span');
+          if (color) sp.style.color = color;
+          if (px && /px$/.test(nd.style.fontSize) && SIZE_OK(px)) sp.style.fontSize = px + 'px';
+          dst.appendChild(sp); host = sp;
+        }
+        if (bold) { const b = document.createElement('b'); host.appendChild(b); host = b; }
+        sanitizeInto(nd, host); return;
+      }
+      sanitizeInto(nd, dst);                   // 그 밖의 태그는 글자만 남김
+    });
+  }
+  function cleanHtml(html) {
+    const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+    const out = document.createElement('div'); sanitizeInto(doc.body, out); return out;
+  }
+  function nodeText(root) {
+    let out = '';
+    (function walk(n) {
+      n.childNodes.forEach((c) => {
+        if (c.nodeType === 3) out += c.nodeValue;
+        else if (c.nodeType === 1) {
+          if (c.tagName === 'BR') { out += '\n'; return; }
+          if (c.tagName === 'DIV' && out && !out.endsWith('\n')) out += '\n';
+          walk(c);
+        }
+      });
+    })(root);
+    return out;
+  }
+  const bodyText = (b) => (isRich(b) ? nodeText(cleanHtml(b.slice(RT.length))) : (b || ''));
+  const bodyHtml = (b) => (isRich(b) ? cleanHtml(b.slice(RT.length)).innerHTML : escHtml(b || '').replace(/\n/g, '<br>'));
+  // 편집창 ⇄ 저장 문자열
+  (function () {
+    const ed = $('#eBody');
+    Object.defineProperty(ed, 'value', {
+      get() {
+        const c = cleanHtml(ed.innerHTML);
+        if (!c.querySelector('b,span')) return nodeText(c).replace(/\n+$/, '');
+        return RT + c.innerHTML;
+      },
+      set(v) { ed.innerHTML = bodyHtml(v); },
+    });
+    ed.addEventListener('input', () => { if (!ed.textContent && !ed.querySelector('b,span')) ed.innerHTML = ''; });
+    ed.addEventListener('paste', (e) => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); });
+    const fire = () => ed.dispatchEvent(new Event('input', { bubbles: true }));
+    const bar = $('#fmtbar');
+    bar.addEventListener('mousedown', (e) => e.preventDefault());       // 글자 선택이 풀리지 않게
+    const selInEditor = () => { const sel = getSelection(); return sel && sel.rangeCount && ed.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel : null; };
+    $('#fBold').onclick = () => { if (!selInEditor()) { ed.focus(); } document.execCommand('bold'); fire(); mark(); };
+    bar.querySelectorAll('[data-px]').forEach((b) => {
+      b.onclick = () => {
+        const sel = selInEditor(); const px = +b.dataset.px;
+        if (!sel || sel.getRangeAt(0).collapsed) { toast('크기를 바꿀 글자를 먼저 선택하세요'); return; }
+        const r = sel.getRangeAt(0), frag = r.extractContents();
+        frag.querySelectorAll('span').forEach((sp) => { sp.style.fontSize = ''; });
+        const span = document.createElement('span'); span.style.fontSize = px + 'px'; span.appendChild(frag); r.insertNode(span);
+        sel.removeAllRanges(); const nr = document.createRange(); nr.selectNodeContents(span); sel.addRange(nr); fire();
+      };
+    });
+    const COLORS = [['#1a1a1a', '기본'], ['#d64545', '빨강'], ['#e07b00', '주황'], ['#2fa37a', '초록'], ['#1e88e5', '파랑'], ['#7e57c2', '보라'], ['#d81b60', '분홍'], ['#6b7280', '회색']];
+    COLORS.forEach(([c, name], i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (i === 0 ? ' def' : ''); b.setAttribute('aria-label', '글자색 ' + name); b.title = name;
+      if (i) b.style.background = c;
+      b.onclick = () => {
+        if (!selInEditor()) ed.focus();
+        document.execCommand('styleWithCSS', false, true); document.execCommand('foreColor', false, c); fire();
+      };
+      $('#fColors').appendChild(b);
+    });
+    const mark = () => { try { $('#fBold').classList.toggle('on', document.queryCommandState('bold')); } catch (e) { /* 무시 */ } };
+    document.addEventListener('selectionchange', () => { if (selInEditor()) mark(); });
+  })();
+
+  const isEmpty = (n) => !n.title.trim() && !bodyText(n.body).trim() && !(n.images && n.images.length) && !(n.kind === 'checklist' && n.items.some((i) => i.text.trim()));
 
   function renderKind() {
     const cl = cur.note.kind === 'checklist';
-    $('#eBody').hidden = cl; $('#eList').hidden = !cl;
+    $('#eBody').hidden = cl; $('#eList').hidden = !cl; $('#fmtbar').hidden = cl;
     $('#eKind').textContent = cl ? '📝 일반 메모로 전환' : '☑ 체크리스트로 전환';
     if (cl) renderItems();
   }
@@ -840,7 +963,7 @@
   $('#eKind').onclick = () => {
     const n = cur.note;
     if (n.kind === 'text') {
-      const lines = $('#eBody').value.split('\n').map((l) => l.trim()).filter(Boolean);
+      const lines = bodyText($('#eBody').value).split('\n').map((l) => l.trim()).filter(Boolean);
       n.items = lines.length ? lines.map((l) => ({ id: uid(), text: l.replace(/^[☐☑]\s*/, ''), done: l.startsWith('☑') })) : [blankItem()];
       n.kind = 'checklist';
     } else {
@@ -1029,7 +1152,7 @@
       list.forEach((n) => {
         h += `<h2>${esc(n.title || '(제목 없음)')}</h2><p class="d">${esc(n.date)}</p>`;
         if (n.kind === 'checklist' && n.items && n.items.length) h += '<p>' + n.items.map((i) => (i.done ? '☑ ' : '☐ ') + esc(i.text) + (i.done && fmtDone(i) ? ` <span class="d">— 완료 ${esc(fmtDone(i))}</span>` : '')).join('<br>') + '</p>';
-        if (n.body) h += `<p>${esc(n.body)}</p>`;
+        if (bodyText(n.body).trim()) h += isRich(n.body) ? `<div>${cleanHtml(n.body.slice(RT.length)).innerHTML.replace(/font-size:\s*(\d+)px/g, (m, x) => 'font-size:' + Math.round(x * 0.62) + 'pt')}</div>` : `<p>${esc(n.body)}</p>`;
         if (n.images && n.images.length) h += `<p class="d">[사진 ${n.images.length}장 — 사진은 JSON 백업에 들어 있어요]</p>`;
       });
     });
