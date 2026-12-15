@@ -82,6 +82,9 @@
   .ev-item .d{font-size:12.5px;color:var(--sub);margin-top:2px}
   .ev-empty{text-align:center;color:var(--sub);padding:18px 0;font-size:14px}
   .evdlg{max-width:380px}
+  .daylist{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:7px;margin:2px 0}
+  .daylist .ev-item{margin-bottom:0}
+  .daylist .ev-item .e{margin-left:auto;align-self:center;font-size:12px;color:var(--sub);flex:none}
   .evdlg .evrow{display:flex;gap:8px;align-items:center}
   .evdlg .evrow span{flex:none;width:32px;font-size:13px;color:var(--sub)}
   .evdlg .evrow{gap:6px}
@@ -320,6 +323,15 @@
     <input type="file" id="file" accept="image/*" multiple hidden>
   </div>
 </section>
+
+<!-- 날짜별 일정 상세 -->
+<div class="dlgback" id="dayDlg" hidden>
+  <div class="dlg evdlg" role="dialog" aria-modal="true" aria-labelledby="dayTitle">
+    <strong id="dayTitle"></strong>
+    <div id="dayList" class="daylist"></div>
+    <div class="dbtns"><button type="button" class="pill" id="dayClose">닫기</button><button type="button" class="pill primary" id="dayAdd">+ 일정 추가</button></div>
+  </div>
+</div>
 
 <!-- 일정 입력창 -->
 <div class="dlgback" id="evDlg" hidden>
@@ -728,7 +740,7 @@
         b.setAttribute('aria-label', `${mdw(d)} 일정 추가`);
         const n = document.createElement('span'); n.className = 'n'; n.textContent = String(parseYmd(d).getDate()); b.appendChild(n);
         if (more[i]) { const mo = document.createElement('span'); mo.className = 'more'; mo.textContent = `+${more[i]}`; b.appendChild(mo); }
-        b.onclick = () => openEv(null, d);
+        b.onclick = () => (evs.some((ev) => ev.s <= d && ev.e >= d) ? showDay(d) : openEv(null, d));
         wk.appendChild(b);
       });
       placed.forEach(({ ev, c0, c1, l, cl, cr }) => {
@@ -759,6 +771,38 @@
     list.appendChild(root);
   }
 
+  // 날짜별 일정 상세
+  let evFromDay = null;
+  (function () {
+    const dlg = $('#dayDlg');
+    let curDay = null;
+    const close = () => { dlg.hidden = true; curDay = null; };
+    window.showDay = function (d) {
+      const list = state.notes.filter(isEv).map((n) => ({ n, ...evOf(n) })).filter((ev) => ev.s <= d && ev.e >= d).sort(evSort);
+      if (!list.length) { close(); return; }
+      curDay = d;
+      $('#dayTitle').textContent = `${mdw(d)} 일정 ${list.length}개`;
+      const box = $('#dayList'); box.textContent = '';
+      list.forEach((ev) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ev-item'; b.style.setProperty('--c', EV_COLORS[ev.c][0]);
+        const bar = document.createElement('span'); bar.className = 'bar';
+        const tx = document.createElement('span'); tx.style.minWidth = '0';
+        const t = document.createElement('div'); t.className = 't'; t.textContent = ev.n.title || '(메모 없음)';
+        const dd = document.createElement('div'); dd.className = 'd'; dd.textContent = evRangeText(ev);
+        tx.append(t, dd);
+        const e = document.createElement('span'); e.className = 'e'; e.textContent = '수정 ›';
+        b.append(bar, tx, e);
+        b.onclick = () => { const day = curDay; dlg.hidden = true; evFromDay = day; openEv(ev.n); };
+        box.appendChild(b);
+      });
+      dlg.hidden = false;
+    };
+    $('#dayClose').onclick = close;
+    $('#dayAdd').onclick = () => { const day = curDay; dlg.hidden = true; evFromDay = day; openEv(null, day); };
+    dlg.addEventListener('mousedown', (e) => { if (e.target === dlg) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dlg.hidden) close(); });
+  })();
+
   // 일정 입력창
   (function () {
     const dlg = $('#evDlg'), f = $('#evForm'), err = $('#evErr');
@@ -773,7 +817,7 @@
     $('#evAll').onchange = syncAll;
     $('#evS').onchange = () => { if (!$('#evE').value || $('#evE').value < $('#evS').value) $('#evE').value = $('#evS').value; };
     $('#evST').onchange = () => { if ($('#evS').value === $('#evE').value && $('#evET').value && $('#evET').value < $('#evST').value) $('#evET').value = $('#evST').value; };
-    const close = () => { dlg.hidden = true; evEditing = null; clearTimeout(delTimer); };
+    const close = () => { dlg.hidden = true; evEditing = null; clearTimeout(delTimer); const back = evFromDay; evFromDay = null; if (back) showDay(back); };
     $('#evCancel').onclick = close;
     dlg.addEventListener('mousedown', (e) => { if (e.target === dlg) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dlg.hidden) close(); });
