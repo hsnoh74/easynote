@@ -57,6 +57,43 @@
   .sw{width:26px;height:26px;border-radius:50%;border:2px solid;padding:0}
   .sw.on{outline:2px solid var(--text,var(--ink));outline-offset:2px}
   #manageBtn{flex:none;color:var(--chip-text)}
+  /* ── 일정(달력) ── */
+  #evView{padding:0 0 120px}
+  .ev-head{display:flex;align-items:center;gap:6px;margin:2px 0 8px}
+  .ev-head strong{flex:1;text-align:center;font-size:18px}
+  .ev-head button{height:34px;min-width:34px;padding:0 12px;border-radius:17px;background:var(--chip);color:var(--chip-text);font-weight:600;font-size:14px}
+  .ev-dow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;color:var(--sub);padding-bottom:3px}
+  .ev-dow span:first-child{color:var(--danger)}
+  .ev-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);position:relative}
+  .ev-day{grid-row:1 / -1;display:flex;flex-direction:column;align-items:flex-start;padding:3px 0 2px 5px;text-align:left;min-width:0;background:transparent;color:inherit;border-radius:0}
+  .ev-day + .ev-day{border-left:1px solid var(--line)}
+  .ev-day .n{font-size:12.5px;line-height:18px;min-width:18px;text-align:center;border-radius:9px;padding:0 2px}
+  .ev-day.sun .n{color:var(--danger)}
+  .ev-day.out{opacity:.38}
+  .ev-day.today .n{background:var(--accent);color:#fff;font-weight:700}
+  .ev-day .more{margin-top:auto;font-size:10.5px;color:var(--sub);line-height:1.2}
+  .ev-bar{z-index:2;margin:1px 2px;height:17px;line-height:17px;border-radius:5px;padding:0 5px;font-size:11px;font-weight:600;background:var(--c);color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;min-width:0}
+  .ev-bar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+  .ev-bar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+  .ev-sub{margin:16px 2px 8px;font-size:14px;font-weight:700;color:var(--chip-text)}
+  .ev-item{display:flex;gap:10px;align-items:stretch;width:100%;text-align:left;background:var(--chip);color:inherit;border-radius:12px;padding:9px 12px;margin-bottom:7px}
+  .ev-item .bar{flex:none;width:5px;border-radius:3px;background:var(--c)}
+  .ev-item .t{font-size:15px;font-weight:700;line-height:1.3;word-break:break-word}
+  .ev-item .d{font-size:12.5px;color:var(--sub);margin-top:2px}
+  .ev-empty{text-align:center;color:var(--sub);padding:18px 0;font-size:14px}
+  .evdlg{max-width:380px}
+  .evdlg .evrow{display:flex;gap:8px;align-items:center}
+  .evdlg .evrow span{flex:none;width:32px;font-size:13px;color:var(--sub)}
+  .evdlg .evrow{gap:6px}
+  .evdlg .evrow span{width:30px}
+  .evdlg .evrow input{height:44px;min-width:0;flex:1;font-size:14px;padding:0 6px}
+  .evdlg .evrow input[type=time]{flex:none;width:122px}
+  .evdlg .evl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--chip-text)}
+  .evdlg .evl input{height:auto;width:18px;flex:none;accent-color:var(--accent)}
+  .evdlg .evcolors{display:flex;gap:9px;flex-wrap:wrap;padding:2px 0}
+  .evdlg .evcolors button{width:28px;height:28px;border-radius:50%;background:var(--c);border:3px solid transparent;padding:0}
+  .evdlg .evcolors button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--sheet) inset}
+  .evdlg .dbtns .spacer{flex:1}
   .chip .lk{margin-right:5px;font-size:14px}
   .lockrow{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 18px 4px;align-items:center}
   .lockrow .pill{height:32px;padding:0 13px;font-size:13px}
@@ -284,6 +321,20 @@
   </div>
 </section>
 
+<!-- 일정 입력창 -->
+<div class="dlgback" id="evDlg" hidden>
+  <form class="dlg evdlg" id="evForm" role="dialog" aria-modal="true" aria-labelledby="evTitle" autocomplete="off">
+    <strong id="evTitle">일정 추가</strong>
+    <input id="evMemo" type="text" maxlength="120" placeholder="간단한 메모 (예: 거래처 미팅)" autocomplete="off">
+    <label class="evl"><input type="checkbox" id="evAll"> 종일</label>
+    <div class="evrow"><span>시작</span><input type="date" id="evS"><input type="time" id="evST"></div>
+    <div class="evrow"><span>끝</span><input type="date" id="evE"><input type="time" id="evET"></div>
+    <div class="evcolors" id="evColors" role="radiogroup" aria-label="색상"></div>
+    <p class="derr" id="evErr"></p>
+    <div class="dbtns"><button type="button" class="pill danger" id="evDel" hidden>삭제</button><span class="spacer"></span><button type="button" class="pill" id="evCancel">취소</button><button type="submit" class="pill primary">저장</button></div>
+  </form>
+</div>
+
 <!-- 비밀번호 입력창 -->
 <div class="dlgback" id="pwDlg" hidden>
   <form class="dlg" id="pwForm" role="dialog" aria-modal="true" aria-labelledby="pwTitle" autocomplete="off">
@@ -310,7 +361,7 @@
       <input id="newCat" placeholder="새 카테고리 이름" maxlength="20">
       <button class="pill primary" id="addCat">추가</button>
     </div>
-    <p class="hint">이름은 입력 후 Enter 또는 칸 밖을 누르면 바뀝니다. 🔒 잠금을 걸면 비밀번호를 입력하기 전까지 그 카테고리의 메모가 목록·달력·검색에서 숨겨집니다. 카테고리를 지워도 메모는 남고 '전체'에서만 보입니다.<br>저장소: <span class="mode" id="modeLabel"></span></p>
+    <p class="hint">이름은 입력 후 Enter 또는 칸 밖을 누르면 바뀝니다. 📅 일정은 고정 카테고리라 이름 변경·삭제 없이 항상 맨 앞에 있어요. 🔒 잠금을 걸면 비밀번호를 입력하기 전까지 그 카테고리의 메모가 목록·달력·검색에서 숨겨집니다. 카테고리를 지워도 메모는 남고 '전체'에서만 보입니다.<br>저장소: <span class="mode" id="modeLabel"></span></p>
     <div class="settings">
       <h3>계정 · 데이터</h3>
       <p class="hint" id="acctInfo" style="white-space:pre-line;margin-top:0"></p>
@@ -614,17 +665,162 @@
   });
 
   /* ───────── 목록 렌더 ───────── */
+  /* ───────── 일정(달력) 고정 카테고리 ─────────
+     일정은 메모(notes)와 같은 표에 category '__cal' 로 저장됩니다. (DB 구조 변경 없음)
+     items[0] = { s:시작일, st:시작시간, e:끝일, et:끝시간, all:종일, c:색 번호 } , title = 간단한 메모 */
+  const EV = '__cal';
+  const isEv = (n) => n.category === EV;
+  const EV_COLORS = [['#E5534B', '#fff'], ['#F08A24', '#fff'], ['#E8B400', '#3a2d00'], ['#3DA66E', '#fff'], ['#2F8FE0', '#fff'], ['#7C5CD6', '#fff'], ['#D6558F', '#fff']];
+  const evOf = (n) => {
+    const o = (n.items && n.items[0]) || {};
+    return { s: o.s || n.date, st: o.st || '', e: o.e || o.s || n.date, et: o.et || '', all: !!o.all, c: Number.isInteger(o.c) ? o.c % EV_COLORS.length : 4 };
+  };
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseYmd = (t) => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d); };
+  const DOW = '일월화수목금토';
+  const mdw = (t) => { const d = parseYmd(t); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+  function evRangeText(ev) {
+    if (ev.all) return ev.s === ev.e ? `${mdw(ev.s)} 종일` : `${mdw(ev.s)} ~ ${mdw(ev.e)} 종일`;
+    if (ev.s === ev.e) return `${mdw(ev.s)} ${ev.st}${ev.et ? ' ~ ' + ev.et : ''}`.trim();
+    return `${mdw(ev.s)} ${ev.st} ~ ${mdw(ev.e)} ${ev.et}`.replace(/\s+/g, ' ').trim();
+  }
+  let evMonth = null, evEditing = null;
+  const evSort = (a, b) => (a.s + (a.st || '')).localeCompare(b.s + (b.st || '')) || b.e.localeCompare(a.e);
+
+  function renderEvents(list) {
+    const now = new Date();
+    if (!evMonth) evMonth = { y: now.getFullYear(), m: now.getMonth() };
+    const { y, m } = evMonth;
+    const evs = state.notes.filter(isEv).map((n) => ({ n, ...evOf(n) })).sort(evSort);
+    const root = document.createElement('div'); root.id = 'evView';
+    const shift = (k) => { const d = new Date(y, m + k, 1); evMonth = { y: d.getFullYear(), m: d.getMonth() }; renderList(); };
+    const head = document.createElement('div'); head.className = 'ev-head';
+    const mk = (txt, fn, label) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = fn; if (label) b.setAttribute('aria-label', label); return b; };
+    const ttl = document.createElement('strong'); ttl.textContent = `${y}년 ${m + 1}월`;
+    head.append(mk('‹', () => shift(-1), '이전 달'), ttl, mk('›', () => shift(1), '다음 달'), mk('오늘', () => { evMonth = { y: now.getFullYear(), m: now.getMonth() }; renderList(); }));
+    root.appendChild(head);
+    const dow = document.createElement('div'); dow.className = 'ev-dow';
+    [...DOW].forEach((c) => { const sp = document.createElement('span'); sp.textContent = c; dow.appendChild(sp); });
+    root.appendChild(dow);
+
+    const startOffset = new Date(y, m, 1).getDay();
+    const weeks = Math.ceil((startOffset + new Date(y, m + 1, 0).getDate()) / 7);
+    const todayS = today();
+    for (let w = 0; w < weeks; w++) {
+      const days = Array.from({ length: 7 }, (_, i) => ymd(new Date(y, m, 1 - startOffset + w * 7 + i)));
+      const segs = evs.filter((ev) => ev.s <= days[6] && ev.e >= days[0]);
+      const lanes = [], placed = [], more = Array(7).fill(0);
+      segs.forEach((ev) => {
+        const c0 = ev.s < days[0] ? 0 : days.indexOf(ev.s), c1 = ev.e > days[6] ? 6 : days.indexOf(ev.e);
+        let l = lanes.findIndex((arr) => arr.every(([a, b]) => c1 < a || c0 > b));
+        if (l < 0) { lanes.push([]); l = lanes.length - 1; }
+        lanes[l].push([c0, c1]);
+        if (l >= 3) for (let k = c0; k <= c1; k++) more[k]++;
+        else placed.push({ ev, c0, c1, l, cl: ev.s < days[0], cr: ev.e > days[6] });
+      });
+      const L = Math.max(2, Math.min(3, lanes.length));
+      const wk = document.createElement('div'); wk.className = 'ev-week';
+      wk.style.gridTemplateRows = `24px repeat(${L}, 19px)` + (more.some(Boolean) ? ' 14px' : '');
+      days.forEach((d, i) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = 'ev-day' + (i === 0 ? ' sun' : '') + (parseYmd(d).getMonth() !== m ? ' out' : '') + (d === todayS ? ' today' : '');
+        b.style.gridColumn = String(i + 1);
+        b.setAttribute('aria-label', `${mdw(d)} 일정 추가`);
+        const n = document.createElement('span'); n.className = 'n'; n.textContent = String(parseYmd(d).getDate()); b.appendChild(n);
+        if (more[i]) { const mo = document.createElement('span'); mo.className = 'more'; mo.textContent = `+${more[i]}`; b.appendChild(mo); }
+        b.onclick = () => openEv(null, d);
+        wk.appendChild(b);
+      });
+      placed.forEach(({ ev, c0, c1, l, cl, cr }) => {
+        const [bg, fg] = EV_COLORS[ev.c];
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = 'ev-bar' + (cl ? ' cl' : '') + (cr ? ' cr' : '');
+        b.style.cssText = `grid-column:${c0 + 1} / ${c1 + 2};grid-row:${l + 2};--c:${bg};--t:${fg}`;
+        b.textContent = ev.n.title || (ev.all ? '종일' : ev.st) || '(메모 없음)';
+        b.title = `${ev.n.title || ''} · ${evRangeText(ev)}`;
+        b.onclick = () => openEv(ev.n);
+        wk.appendChild(b);
+      });
+      root.appendChild(wk);
+    }
+    // 이번 달 일정 목록
+    const ms = ymd(new Date(y, m, 1)), me = ymd(new Date(y, m + 1, 0));
+    const inMonth = evs.filter((ev) => ev.s <= me && ev.e >= ms);
+    const sub = document.createElement('div'); sub.className = 'ev-sub'; sub.textContent = `${m + 1}월 일정 ${inMonth.length}개`; root.appendChild(sub);
+    if (!inMonth.length) { const e = document.createElement('div'); e.className = 'ev-empty'; e.textContent = '날짜를 눌러 일정을 추가해 보세요.'; root.appendChild(e); }
+    inMonth.forEach((ev) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'ev-item'; b.style.setProperty('--c', EV_COLORS[ev.c][0]);
+      const bar = document.createElement('span'); bar.className = 'bar';
+      const tx = document.createElement('span'); tx.style.minWidth = '0';
+      const t = document.createElement('div'); t.className = 't'; t.textContent = ev.n.title || '(메모 없음)';
+      const d = document.createElement('div'); d.className = 'd'; d.textContent = evRangeText(ev);
+      tx.append(t, d); b.append(bar, tx); b.onclick = () => openEv(ev.n); root.appendChild(b);
+    });
+    list.appendChild(root);
+  }
+
+  // 일정 입력창
+  (function () {
+    const dlg = $('#evDlg'), f = $('#evForm'), err = $('#evErr');
+    let color = 4, delArmed = false, delTimer = 0;
+    const sw = $('#evColors');
+    EV_COLORS.forEach(([bg], i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', bg); b.setAttribute('aria-label', '색 ' + (i + 1)); b.setAttribute('role', 'radio');
+      b.onclick = () => { color = i; paint(); }; sw.appendChild(b);
+    });
+    const paint = () => [...sw.children].forEach((b, i) => { b.classList.toggle('on', i === color); b.setAttribute('aria-checked', String(i === color)); });
+    const syncAll = () => { const all = $('#evAll').checked; $('#evST').hidden = all; $('#evET').hidden = all; };
+    $('#evAll').onchange = syncAll;
+    $('#evS').onchange = () => { if (!$('#evE').value || $('#evE').value < $('#evS').value) $('#evE').value = $('#evS').value; };
+    $('#evST').onchange = () => { if ($('#evS').value === $('#evE').value && $('#evET').value && $('#evET').value < $('#evST').value) $('#evET').value = $('#evST').value; };
+    const close = () => { dlg.hidden = true; evEditing = null; clearTimeout(delTimer); };
+    $('#evCancel').onclick = close;
+    dlg.addEventListener('mousedown', (e) => { if (e.target === dlg) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dlg.hidden) close(); });
+    window.openEv = function (note, dateStr) {
+      evEditing = note || null;
+      const v = note ? evOf(note) : { s: dateStr || today(), st: '09:00', e: dateStr || today(), et: '10:00', all: false, c: state.notes.filter(isEv).length % EV_COLORS.length };
+      $('#evTitle').textContent = note ? '일정 수정' : '일정 추가';
+      $('#evMemo').value = note ? (note.title || '') : '';
+      $('#evAll').checked = v.all; $('#evS').value = v.s; $('#evE').value = v.e; $('#evST').value = v.st || '09:00'; $('#evET').value = v.et || '10:00';
+      color = v.c; paint(); syncAll(); err.textContent = '';
+      delArmed = false; $('#evDel').textContent = '삭제'; $('#evDel').hidden = !note;
+      dlg.hidden = false; setTimeout(() => $('#evMemo').focus(), 30);
+    };
+    $('#evDel').onclick = async () => {
+      if (!evEditing) return;
+      if (!delArmed) { delArmed = true; $('#evDel').textContent = '한 번 더 누르면 삭제'; delTimer = setTimeout(() => { delArmed = false; $('#evDel').textContent = '삭제'; }, 3000); return; }
+      const id = evEditing.id; state.notes = state.notes.filter((x) => x.id !== id); close(); renderList();
+      await safe(store.deleteNote(id, state, [])); toast('일정을 삭제했어요');
+    };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const all = $('#evAll').checked, s = $('#evS').value, en = $('#evE').value;
+      const st = all ? '' : $('#evST').value, et = all ? '' : $('#evET').value;
+      if (!s || !en) { err.textContent = '시작일과 끝나는 날짜를 선택하세요.'; return; }
+      if (en < s) { err.textContent = '끝나는 날짜가 시작일보다 빠를 수 없어요.'; return; }
+      if (!all && s === en && st && et && et < st) { err.textContent = '끝나는 시간이 시작 시간보다 빨라요.'; return; }
+      const n = evEditing ? JSON.parse(JSON.stringify(evEditing)) : { id: uid(), category: EV, title: '', body: '', kind: 'text', images: [] };
+      n.title = $('#evMemo').value.trim(); n.items = [{ s, st, e: en, et, all, c: color }]; n.date = s; n.updatedAt = Date.now();
+      const i = state.notes.findIndex((x) => x.id === n.id);
+      if (i >= 0) state.notes[i] = n; else state.notes.push(n);
+      const d0 = parseYmd(s); evMonth = { y: d0.getFullYear(), m: d0.getMonth() };
+      close(); renderList();
+      await safe(store.saveNote(n, state));
+    };
+  })();
+
   function renderChips() {
     const box = $('#chipList'); const keepLeft = box.scrollLeft; box.textContent = '';
-    ['전체', ...state.categories].forEach((c) => {
+    ['전체', EV, ...state.categories].forEach((c) => {
       const b = document.createElement('button');
       b.className = 'chip' + (c === state.filter ? ' on' : '');
-      if (c !== '전체') {
+      if (c !== '전체' && c !== EV) {
         b.classList.add('colored'); b.style.setProperty('--cc', colorOf(c).fg);
         const dot = document.createElement('span'); dot.className = 'cd'; b.appendChild(dot);
       }
-      if (c !== '전체' && isLocked(c)) { const lk = document.createElement('span'); lk.className = 'lk'; lk.textContent = isOpen(c) ? '🔓' : '🔒'; b.appendChild(lk); }
-      b.appendChild(document.createTextNode(c));
+      if (c !== '전체' && c !== EV && isLocked(c)) { const lk = document.createElement('span'); lk.className = 'lk'; lk.textContent = isOpen(c) ? '🔓' : '🔒'; b.appendChild(lk); }
+      b.appendChild(document.createTextNode(c === EV ? '📅 일정' : c));
       b.onclick = async () => {
         if (c !== '전체' && !isOpen(c) && !(await unlockCat(c))) return;
         state.filter = c; renderChips(); renderList();
@@ -638,7 +834,7 @@
   function visibleNotes() {
     const q = state.q.trim().toLowerCase();
     return state.notes
-      .filter((n) => !hiddenNote(n))
+      .filter((n) => !hiddenNote(n) && !isEv(n))
       .filter((n) => state.filter === '전체' || n.category === state.filter)
       .filter((n) => !state.date || n.date === state.date)
       .filter((n) => !q || (n.title + '\n' + bodyText(n.body) + '\n' + (n.items || []).map((i) => i.text + ' ' + (i.note || '')).join('\n')).toLowerCase().includes(q))
@@ -648,6 +844,7 @@
   function renderList() {
     const list = $('#list'); list.textContent = '';
     renderCalendar(); renderDateBar();
+    if (state.filter === EV) { renderEvents(list); return; }
     const items = visibleNotes();
     if (state.filter !== '전체' && !isOpen(state.filter)) {
       const e = document.createElement('div'); e.className = 'lockedbox';
@@ -706,7 +903,7 @@
     const g = $('#calGrid'); g.textContent = '';
     ['일', '월', '화', '수', '목', '금', '토'].forEach((d) => { const e = document.createElement('div'); e.className = 'dow'; e.textContent = d; g.appendChild(e); });
     const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
-    const has = new Set(state.notes.filter((n) => !hiddenNote(n) && (state.filter === '전체' || n.category === state.filter)).map((n) => n.date));
+    const has = new Set(state.notes.filter((n) => !hiddenNote(n) && !isEv(n) && (state.filter === '전체' || n.category === state.filter)).map((n) => n.date));
     for (let i = 0; i < first; i++) { const e = document.createElement('div'); e.className = 'day blank'; g.appendChild(e); }
     const tk = today();
     for (let d = 1; d <= days; d++) {
@@ -720,7 +917,7 @@
     }
   }
   function renderDateBar() {
-    $('#dateBar').hidden = !state.date;
+    $('#dateBar').hidden = !state.date || state.filter === EV;
     $('#dateBarText').textContent = state.date ? `📅 ${state.date} 메모만 보는 중` : '';
   }
   function shiftMonth(delta) {
@@ -923,7 +1120,7 @@
   function openEditor(note, opts = {}) {
     const isNew = !note;
     const n = note ? JSON.parse(JSON.stringify(note)) : {
-      id: uid(), category: state.filter !== '전체' && isOpen(state.filter) ? state.filter : (state.categories.find(isOpen) || ''),
+      id: uid(), category: state.filter !== '전체' && state.filter !== EV && isOpen(state.filter) ? state.filter : (state.categories.find(isOpen) || ''),
       title: '', body: '', images: [], date: state.date || today(), updatedAt: Date.now(),
     };
     cur = { note: n, isNew, deleteArmed: false };
@@ -1143,10 +1340,12 @@
   // 읽기용 Word 문서(.doc). 워드·한글·구글 문서에서 열 수 있어요. (사진은 포함하지 않음 → 복원용은 JSON 백업)
   $('#btnDoc').onclick = () => {
     const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-    const open = state.notes.filter((n) => !hiddenNote(n));
-    const skipped = state.notes.length - open.length;
+    const open = state.notes.filter((n) => !hiddenNote(n) && !isEv(n));
+    const skipped = state.notes.filter((n) => hiddenNote(n)).length;
     const cats = [...state.categories.filter(isOpen), ''];
     let h = '';
+    const evl = state.notes.filter(isEv).map((n) => ({ n, ...evOf(n) })).sort(evSort);
+    if (evl.length) h += `<h1>📅 일정 (${evl.length})</h1>` + evl.map((ev) => `<p><b>${esc(evRangeText(ev))}</b> — ${esc(ev.n.title || '(메모 없음)')}</p>`).join('');
     cats.forEach((c) => {
       const list = open.filter((n) => (n.category || '') === c).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       if (!list.length) return;
@@ -1241,8 +1440,8 @@
   };
 
   /* ───────── 기타 이벤트 ───────── */
-  $('#fab').onclick = () => openEditor(null);
-  $('#quick').onclick = () => openEditor(null, { focusBody: true });
+  $('#fab').onclick = () => (state.filter === EV ? openEv(null, today()) : openEditor(null));
+  $('#quick').onclick = () => (state.filter === EV ? openEv(null, today()) : openEditor(null, { focusBody: true }));
   $('#searchBtn').onclick = () => {
     const r = $('#searchRow'); r.hidden = !r.hidden;
     if (!r.hidden) $('#q').focus(); else { state.q = ''; $('#q').value = ''; renderList(); }
