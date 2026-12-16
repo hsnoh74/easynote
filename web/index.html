@@ -87,7 +87,21 @@
   .daylist .ev-item .e{margin-left:auto;align-self:center;font-size:12px;color:var(--sub);flex:none}
   .evdlg .evrow{display:flex;gap:8px;align-items:center}
   .evdlg .evrow span{flex:none;width:32px;font-size:13px;color:var(--sub)}
-  .evdlg .evrow{gap:6px}
+  .evdlg{max-height:92vh;overflow-y:auto}
+  .evdlg .evrow{gap:6px;flex-wrap:wrap}
+  .evdlg .lunp{display:flex;gap:5px;flex:1 1 170px;min-width:0}
+  .evdlg .lunp[hidden],.evdlg .evrow input[hidden]{display:none}
+  .evdlg .lunp input[type=number]{flex:none;width:68px;min-width:0;padding:0 4px}
+  .evdlg select{height:44px;min-width:0;border-radius:12px;border:1px solid var(--line);background:var(--chip);font:inherit;font-size:14px;color:inherit;padding:0 6px;outline:none}
+  .evdlg .evrow .lunp{width:auto}
+  .evdlg .lunp select{flex:1 1 0;min-width:64px}
+  .evdlg .lunp input[type=number]{color:inherit}
+  .evdlg .evsel{flex:1}
+  .evdlg .solhint{margin:-4px 0 0 36px;font-size:12px;color:var(--sub);min-height:0}
+  .evdlg .solhint:empty{display:none}
+  .evdlg .evopts{display:flex;gap:18px;flex-wrap:wrap}
+  .evdlg .rephint{margin:0;font-size:12px;color:var(--sub)}
+  .evdlg .rephint[hidden]{display:none}
   .evdlg .evrow span{width:30px}
   .evdlg .evrow input{height:44px;min-width:0;flex:1;font-size:14px;padding:0 6px}
   .evdlg .evrow input[type=time]{flex:none;width:122px}
@@ -338,9 +352,22 @@
   <form class="dlg evdlg" id="evForm" role="dialog" aria-modal="true" aria-labelledby="evTitle" autocomplete="off">
     <strong id="evTitle">일정 추가</strong>
     <input id="evMemo" type="text" maxlength="120" placeholder="간단한 메모 (예: 거래처 미팅)" autocomplete="off">
-    <label class="evl"><input type="checkbox" id="evAll"> 종일</label>
-    <div class="evrow"><span>시작</span><input type="date" id="evS"><input type="time" id="evST"></div>
-    <div class="evrow"><span>끝</span><input type="date" id="evE"><input type="time" id="evET"></div>
+    <div class="evopts">
+      <label class="evl"><input type="checkbox" id="evAll"> 종일</label>
+      <label class="evl" id="evLunLbl"><input type="checkbox" id="evLun"> 음력</label>
+    </div>
+    <div class="evrow"><span>시작</span><input type="date" id="evS">
+      <span class="lunp" id="evSL" hidden><input type="number" class="ly" min="1900" max="2100" aria-label="음력 연도"><select class="lm" aria-label="음력 월"></select><select class="ld" aria-label="음력 일"></select></span>
+      <input type="time" id="evST"></div>
+    <div class="solhint" id="evSH"></div>
+    <div class="evrow"><span>끝</span><input type="date" id="evE">
+      <span class="lunp" id="evEL" hidden><input type="number" class="ly" min="1900" max="2100" aria-label="음력 연도"><select class="lm" aria-label="음력 월"></select><select class="ld" aria-label="음력 일"></select></span>
+      <input type="time" id="evET"></div>
+    <div class="solhint" id="evEH"></div>
+    <div class="evrow"><span>반복</span>
+      <select id="evRep" class="evsel" aria-label="반복"><option value="">안 함</option><option value="d">매일</option><option value="w">매주</option><option value="m">매월</option><option value="y">매년</option></select></div>
+    <div class="evrow" id="evUntilRow" hidden><span>종료</span><input type="date" id="evUntil" aria-label="반복 종료일"><span style="width:auto;font-size:12px">(비우면 계속 반복, 양력 기준)</span></div>
+    <p class="rephint" id="evRepHint" hidden>반복 일정은 수정·삭제하면 전체 반복에 적용돼요.</p>
     <div class="evcolors" id="evColors" role="radiogroup" aria-label="색상"></div>
     <p class="derr" id="evErr"></p>
     <div class="dbtns"><button type="button" class="pill danger" id="evDel" hidden>삭제</button><span class="spacer"></span><button type="button" class="pill" id="evCancel">취소</button><button type="submit" class="pill primary">저장</button></div>
@@ -683,18 +710,99 @@
   const EV = '__cal';
   const isEv = (n) => n.category === EV;
   const EV_COLORS = [['#E5534B', '#fff'], ['#F08A24', '#fff'], ['#E8B400', '#3a2d00'], ['#3DA66E', '#fff'], ['#2F8FE0', '#fff'], ['#7C5CD6', '#fff'], ['#D6558F', '#fff']];
+  const REPS = ['d', 'w', 'm', 'y'];
   const evOf = (n) => {
     const o = (n.items && n.items[0]) || {};
-    return { s: o.s || n.date, st: o.st || '', e: o.e || o.s || n.date, et: o.et || '', all: !!o.all, c: Number.isInteger(o.c) ? o.c % EV_COLORS.length : 4 };
+    return { s: o.s || n.date, st: o.st || '', e: o.e || o.s || n.date, et: o.et || '', all: !!o.all, c: Number.isInteger(o.c) ? o.c % EV_COLORS.length : 4, l: !!o.l, rep: REPS.includes(o.rep) ? o.rep : '', until: o.until || '' };
   };
+  const dnOf = (t) => { const [y, m, d] = t.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+  const fromDn = (n) => { const x = new Date(n * 864e5); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`; };
+  /* 음력: 브라우저에 내장된 한국 전통력(dangi) 계산을 사용합니다 (별도 데이터 파일 없음) */
+  const LUN = (function () {
+    let fmt = null, ok = false;
+    try { fmt = new Intl.DateTimeFormat('ko-KR-u-ca-dangi', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul' }); ok = fmt.resolvedOptions().calendar === 'dangi'; } catch (e) { ok = false; }
+    const conv = (dn) => {
+      const parts = fmt.formatToParts(new Date(dn * 864e5 + 3 * 36e5)); const o = {};
+      parts.forEach((p) => { o[p.type] = p.value; });
+      const mo = String(o.month || '');
+      return { y: +o.relatedYear, m: parseInt(mo.replace('윤', ''), 10), leap: mo.startsWith('윤'), d: +o.day };
+    };
+    const maps = {};
+    function yearMap(Y) {
+      if (maps[Y]) return maps[Y];
+      const by = new Map(), months = [];
+      const a = dnOf(`${Y}-01-15`), b = dnOf(`${Y + 1}-02-25`);
+      for (let dn = a; dn <= b; dn++) {
+        const L = conv(dn); if (L.y !== Y) continue;
+        by.set(`${L.m}${L.leap ? 'L' : ''}-${L.d}`, fromDn(dn));
+        if (!months.some((x) => x.m === L.m && x.leap === L.leap)) months.push({ m: L.m, leap: L.leap });
+      }
+      return (maps[Y] = { by, months });
+    }
+    return {
+      ok,
+      toL: (t) => conv(dnOf(t)),
+      yearMap,
+      // 음력 → 양력. 윤달이 없는 해는 평달로, 30일이 없는 달은 29일로 맞춥니다.
+      toSolar(Y, m, leap, d, exact) {
+        const mp = yearMap(Y).by;
+        let r = mp.get(`${m}${leap ? 'L' : ''}-${d}`);
+        if (!r && !exact) { if (leap && !yearMap(Y).months.some((x) => x.m === m && x.leap)) r = mp.get(`${m}-${d}`); if (!r && d === 30) r = mp.get(`${m}${leap ? 'L' : ''}-29`) || mp.get(`${m}-29`); }
+        return r || null;
+      },
+    };
+  })();
+  // 일정 한 건을 [from, to] 날짜 범위의 "발생일" 목록으로 펼칩니다 (반복 포함)
+  function expandEv(n, from, to) {
+    const b = evOf(n), s0 = dnOf(b.s), span = Math.max(0, dnOf(b.e) - s0), f = dnOf(from), t = dnOf(to);
+    const un = b.until ? dnOf(b.until) : Infinity, out = [];
+    const push = (sn) => { if (sn < s0 || sn > un) return; if (sn <= t && sn + span >= f) out.push({ n, ...b, s: fromDn(sn), e: fromDn(sn + span) }); };
+    if (!b.rep) { push(s0); return out; }
+    if (b.rep === 'd' || b.rep === 'w') {
+      const step = b.rep === 'd' ? 1 : 7;
+      for (let sn = s0 + Math.max(0, Math.ceil((f - span - s0) / step)) * step; sn <= t && sn <= un && out.length < 500; sn += step) push(sn);
+      return out;
+    }
+    const lunar = b.l && LUN.ok, L0 = lunar ? LUN.toL(b.s) : null;
+    const [y0, m0, d0] = b.s.split('-').map(Number), [fy, fm] = from.split('-').map(Number), [ty] = to.split('-').map(Number);
+    if (lunar) {
+      const Y1 = LUN.toL(from).y - 1, Y2 = LUN.toL(to).y;
+      push(s0);
+      for (let Y = Math.max(Y1, L0.y); Y <= Y2; Y++) {
+        if (b.rep === 'y') { const sd = LUN.toSolar(Y, L0.m, L0.leap, L0.d); if (sd) push(dnOf(sd)); }
+        else for (let m = 1; m <= 12; m++) { const sd = LUN.toSolar(Y, m, false, L0.d); if (sd) push(dnOf(sd)); }
+      }
+      const seen = new Set();
+      return out.filter((o) => (seen.has(o.s) ? false : (seen.add(o.s), true)));
+    }
+    if (b.rep === 'm') {
+      const k0 = Math.max(0, (fy * 12 + fm - 1) - (y0 * 12 + m0 - 1) - 1 - Math.floor(span / 28));
+      for (let k = k0; k < 2400; k++) {
+        const idx = y0 * 12 + m0 - 1 + k, y = Math.floor(idx / 12), m = idx % 12, dim = new Date(y, m + 1, 0).getDate();
+        const sn = dnOf(`${y}-${pad(m + 1)}-${pad(Math.min(d0, dim))}`); if (sn > t || sn > un) break; push(sn);
+      }
+    } else {
+      for (let k = Math.max(0, fy - y0 - 1 - Math.floor(span / 365)); k < 300; k++) {
+        const y = y0 + k; if (y > ty) break;
+        const dim = new Date(y, m0, 0).getDate(); const sn = dnOf(`${y}-${pad(m0)}-${pad(Math.min(d0, dim))}`); if (sn > t || sn > un) break; push(sn);
+      }
+    }
+    return out;
+  }
+  const expandAll = (from, to) => state.notes.filter(isEv).flatMap((n) => expandEv(n, from, to));
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const parseYmd = (t) => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d); };
   const DOW = '일월화수목금토';
   const mdw = (t) => { const d = parseYmd(t); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+  const REPN = { d: '매일', w: '매주', m: '매월', y: '매년' };
   function evRangeText(ev) {
-    if (ev.all) return ev.s === ev.e ? `${mdw(ev.s)} 종일` : `${mdw(ev.s)} ~ ${mdw(ev.e)} 종일`;
-    if (ev.s === ev.e) return `${mdw(ev.s)} ${ev.st}${ev.et ? ' ~ ' + ev.et : ''}`.trim();
-    return `${mdw(ev.s)} ${ev.st} ~ ${mdw(ev.e)} ${ev.et}`.replace(/\s+/g, ' ').trim();
+    let t;
+    if (ev.all) t = ev.s === ev.e ? `${mdw(ev.s)} 종일` : `${mdw(ev.s)} ~ ${mdw(ev.e)} 종일`;
+    else if (ev.s === ev.e) t = `${mdw(ev.s)} ${ev.st}${ev.et ? ' ~ ' + ev.et : ''}`.trim();
+    else t = `${mdw(ev.s)} ${ev.st} ~ ${mdw(ev.e)} ${ev.et}`.replace(/\s+/g, ' ').trim();
+    if (ev.l && LUN.ok) { const L = LUN.toL(ev.s); t += ` · 음력 ${L.leap ? '윤' : ''}${L.m}/${L.d}`; }
+    if (ev.rep) t += ` · 🔁 ${REPN[ev.rep]}${ev.l && LUN.ok && (ev.rep === 'm' || ev.rep === 'y') ? '(음력)' : ''}`;
+    return t;
   }
   let evMonth = null, evEditing = null;
   const evSort = (a, b) => (a.s + (a.st || '')).localeCompare(b.s + (b.st || '')) || b.e.localeCompare(a.e);
@@ -703,7 +811,9 @@
     const now = new Date();
     if (!evMonth) evMonth = { y: now.getFullYear(), m: now.getMonth() };
     const { y, m } = evMonth;
-    const evs = state.notes.filter(isEv).map((n) => ({ n, ...evOf(n) })).sort(evSort);
+    const gStart = new Date(y, m, 1 - new Date(y, m, 1).getDay());
+    const gWeeks = Math.ceil((new Date(y, m, 1).getDay() + new Date(y, m + 1, 0).getDate()) / 7);
+    const evs = expandAll(ymd(gStart), ymd(new Date(gStart.getFullYear(), gStart.getMonth(), gStart.getDate() + gWeeks * 7 - 1))).sort(evSort);
     const root = document.createElement('div'); root.id = 'evView';
     const shift = (k) => { const d = new Date(y, m + k, 1); evMonth = { y: d.getFullYear(), m: d.getMonth() }; renderList(); };
     const head = document.createElement('div'); head.className = 'ev-head';
@@ -778,7 +888,7 @@
     let curDay = null;
     const close = () => { dlg.hidden = true; curDay = null; };
     window.showDay = function (d) {
-      const list = state.notes.filter(isEv).map((n) => ({ n, ...evOf(n) })).filter((ev) => ev.s <= d && ev.e >= d).sort(evSort);
+      const list = expandAll(d, d).sort(evSort);
       if (!list.length) { close(); return; }
       curDay = d;
       $('#dayTitle').textContent = `${mdw(d)} 일정 ${list.length}개`;
@@ -815,7 +925,42 @@
     const paint = () => [...sw.children].forEach((b, i) => { b.classList.toggle('on', i === color); b.setAttribute('aria-checked', String(i === color)); });
     const syncAll = () => { const all = $('#evAll').checked; $('#evST').hidden = all; $('#evET').hidden = all; };
     $('#evAll').onchange = syncAll;
+    // ── 음력 입력: 날짜(양력)가 기준 값이고, 음력 선택칸은 그 값을 보여주고 바꿔주는 역할
+    const LK = [['#evS', '#evSL', '#evSH'], ['#evE', '#evEL', '#evEH']];
+    const lunOn = () => $('#evLun').checked;
+    const fillMonths = (box, Y, selM) => {
+      const ms = LUN.yearMap(Y).months.slice().sort((a, b) => a.m - b.m || a.leap - b.leap);
+      const sel = box.querySelector('.lm'); sel.textContent = '';
+      ms.forEach((x) => { const o = document.createElement('option'); o.value = `${x.m}${x.leap ? 'L' : ''}`; o.textContent = `${x.leap ? '윤' : ''}${x.m}월`; sel.appendChild(o); });
+      sel.value = selM; if (sel.value !== selM && sel.options.length) sel.selectedIndex = 0;
+    };
+    const lunFromSolar = ([ds, bs, hs]) => {
+      const box = $(bs), v = $(ds).value; if (!v) return;
+      const L = LUN.toL(v); box.querySelector('.ly').value = L.y; fillMonths(box, L.y, `${L.m}${L.leap ? 'L' : ''}`);
+      const dsel = box.querySelector('.ld'); if (!dsel.options.length) for (let i = 1; i <= 30; i++) { const o = document.createElement('option'); o.value = i; o.textContent = i + '일'; dsel.appendChild(o); }
+      dsel.value = L.d; $(hs).textContent = `양력 ${mdw(v)}`;
+    };
+    const solarFromLun = ([ds, bs, hs]) => {
+      const box = $(bs), Y = +box.querySelector('.ly').value, mv = box.querySelector('.lm').value, d = +box.querySelector('.ld').value;
+      if (!Y || !mv) return;
+      const leap = mv.endsWith('L'), m = parseInt(mv, 10), r = LUN.toSolar(Y, m, leap, d);
+      if (r) { $(ds).value = r; $(hs).textContent = `양력 ${mdw(r)}`; } else $(hs).textContent = '해당 음력 날짜가 없어요 (그 달은 29일까지)';
+    };
+    const keepEnd = () => { if (!$('#evE').value || $('#evE').value < $('#evS').value) { $('#evE').value = $('#evS').value; if (lunOn()) lunFromSolar(LK[1]); } };
+    const syncLun = () => {
+      const on = lunOn() && LUN.ok;
+      LK.forEach(([ds, bs, hs]) => { $(ds).hidden = on; $(bs).hidden = !on; if (!on) $(hs).textContent = ''; });
+      if (on) LK.forEach(lunFromSolar);
+    };
+    $('#evLun').onchange = syncLun;
+    LK.forEach((k, idx) => {
+      const box = $(k[1]);
+      box.querySelector('.ly').onchange = () => { const Y = +box.querySelector('.ly').value; if (!Y) return; fillMonths(box, Y, box.querySelector('.lm').value); solarFromLun(k); if (!idx) keepEnd(); };
+      box.querySelector('.lm').onchange = box.querySelector('.ld').onchange = () => { solarFromLun(k); if (!idx) keepEnd(); };
+    });
     $('#evS').onchange = () => { if (!$('#evE').value || $('#evE').value < $('#evS').value) $('#evE').value = $('#evS').value; };
+    const syncRep = () => { const r = $('#evRep').value; $('#evUntilRow').hidden = !r; };
+    $('#evRep').onchange = syncRep;
     $('#evST').onchange = () => { if ($('#evS').value === $('#evE').value && $('#evET').value && $('#evET').value < $('#evST').value) $('#evET').value = $('#evST').value; };
     const close = () => { dlg.hidden = true; evEditing = null; clearTimeout(delTimer); const back = evFromDay; evFromDay = null; if (back) showDay(back); };
     $('#evCancel').onclick = close;
@@ -823,11 +968,13 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dlg.hidden) close(); });
     window.openEv = function (note, dateStr) {
       evEditing = note || null;
-      const v = note ? evOf(note) : { s: dateStr || today(), st: '09:00', e: dateStr || today(), et: '10:00', all: false, c: state.notes.filter(isEv).length % EV_COLORS.length };
+      const v = note ? evOf(note) : { s: dateStr || today(), st: '09:00', e: dateStr || today(), et: '10:00', all: false, c: state.notes.filter(isEv).length % EV_COLORS.length, l: false, rep: '', until: '' };
       $('#evTitle').textContent = note ? '일정 수정' : '일정 추가';
       $('#evMemo').value = note ? (note.title || '') : '';
       $('#evAll').checked = v.all; $('#evS').value = v.s; $('#evE').value = v.e; $('#evST').value = v.st || '09:00'; $('#evET').value = v.et || '10:00';
       color = v.c; paint(); syncAll(); err.textContent = '';
+      $('#evLun').checked = !!v.l && LUN.ok; $('#evLunLbl').hidden = !LUN.ok; syncLun();
+      $('#evRep').value = v.rep; $('#evUntil').value = v.until || ''; syncRep(); $('#evRepHint').hidden = !(note && v.rep);
       delArmed = false; $('#evDel').textContent = '삭제'; $('#evDel').hidden = !note;
       dlg.hidden = false; setTimeout(() => $('#evMemo').focus(), 30);
     };
@@ -844,8 +991,11 @@
       if (!s || !en) { err.textContent = '시작일과 끝나는 날짜를 선택하세요.'; return; }
       if (en < s) { err.textContent = '끝나는 날짜가 시작일보다 빠를 수 없어요.'; return; }
       if (!all && s === en && st && et && et < st) { err.textContent = '끝나는 시간이 시작 시간보다 빨라요.'; return; }
+      if (lunOn() && /해당 음력/.test($('#evSH').textContent + $('#evEH').textContent)) { err.textContent = '존재하지 않는 음력 날짜예요. 일을 확인하세요.'; return; }
+      const rep = $('#evRep').value, until = rep ? $('#evUntil').value : '';
+      if (until && until < s) { err.textContent = '반복 종료일이 시작일보다 빠를 수 없어요.'; return; }
       const n = evEditing ? JSON.parse(JSON.stringify(evEditing)) : { id: uid(), category: EV, title: '', body: '', kind: 'text', images: [] };
-      n.title = $('#evMemo').value.trim(); n.items = [{ s, st, e: en, et, all, c: color }]; n.date = s; n.updatedAt = Date.now();
+      n.title = $('#evMemo').value.trim(); n.items = [{ s, st, e: en, et, all, c: color, l: lunOn() && LUN.ok, rep, until }]; n.date = s; n.updatedAt = Date.now();
       const i = state.notes.findIndex((x) => x.id === n.id);
       if (i >= 0) state.notes[i] = n; else state.notes.push(n);
       const d0 = parseYmd(s); evMonth = { y: d0.getFullYear(), m: d0.getMonth() };
@@ -1388,7 +1538,7 @@
     const skipped = state.notes.filter((n) => hiddenNote(n)).length;
     const cats = [...state.categories.filter(isOpen), ''];
     let h = '';
-    const evl = state.notes.filter(isEv).map((n) => ({ n, ...evOf(n) })).sort(evSort);
+    const evl = state.notes.filter(isEv).map((n) => ({ n, ...evOf(n) })).sort(evSort);  // 반복 일정은 한 줄로 표시(🔁)
     if (evl.length) h += `<h1>📅 일정 (${evl.length})</h1>` + evl.map((ev) => `<p><b>${esc(evRangeText(ev))}</b> — ${esc(ev.n.title || '(메모 없음)')}</p>`).join('');
     cats.forEach((c) => {
       const list = open.filter((n) => (n.category || '') === c).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
